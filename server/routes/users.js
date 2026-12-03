@@ -81,7 +81,6 @@ router.get("/status", async (req, res, next) => {
     res.json({
       hasUser: !!record.plaidUserId,
       plaidUserId: record.plaidUserId,
-      reportReady: record.reportReady,
       homeLending: !!record.homeLending,
       gseSharing: !!record.gseSharing,
       hasEmploymentRefresh: !!record.employmentRefreshReportId,

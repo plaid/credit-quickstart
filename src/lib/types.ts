@@ -81,7 +81,7 @@ export interface CraProductError {
 interface CraProduct<Name extends string> {
   product: Name;
   version: string;
-  errors?: CraProductError[];
+  errors?: (CraProductError | null)[];
   metadata?: {
     generated_time?: string;
     days_requested?: number;

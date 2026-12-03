@@ -135,8 +135,13 @@ const EmploymentRefreshSection: React.FC<{
   const handleDownloadPdf = async () => {
     setPdfError(null);
     setDownloading(true);
-    setPdfError(await downloadPdf("/server/reports/home_lending_employment_pdf", "employment_refresh_report.pdf"));
-    setDownloading(false);
+    try {
+      setPdfError(await downloadPdf("/server/reports/home_lending_employment_pdf", "employment_refresh_report.pdf"));
+    } catch {
+      setPdfError("Failed to download PDF.");
+    } finally {
+      setDownloading(false);
+    }
   };
 
   const allTxns = data?.items?.flatMap((item) => item.accounts.flatMap((a) => a.transactions)) ?? [];
@@ -334,8 +339,13 @@ const HomeLendingView: React.FC<HomeLendingViewProps> = ({ data }) => {
   const handleDownloadPdf = async () => {
     setPdfError(null);
     setDownloading(true);
-    setPdfError(await downloadPdf("/server/reports/home_lending_pdf", "voa_report.pdf"));
-    setDownloading(false);
+    try {
+      setPdfError(await downloadPdf("/server/reports/home_lending_pdf", "voa_report.pdf"));
+    } catch {
+      setPdfError("Failed to download PDF.");
+    } finally {
+      setDownloading(false);
+    }
   };
 
   if (!data) {

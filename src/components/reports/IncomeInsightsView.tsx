@@ -2,6 +2,7 @@ import { useAppContext } from "../../context/AppContext";
 import { showAsCurrency } from "../../lib/utils";
 import IncomeStreamCard from "./IncomeStreamCard";
 import ProductErrors from "./ProductErrors";
+import { productErrors } from "../../lib/report";
 
 const IncomeInsightsView: React.FC = () => {
   const { incomeInsights } = useAppContext();
@@ -73,7 +74,7 @@ const IncomeInsightsView: React.FC = () => {
         </div>
       )}
 
-      {streams.length === 0 && !incomeInsights.errors?.length && (
+      {streams.length === 0 && !productErrors(incomeInsights).length && (
         <p className="text-sm text-gray-500">No income streams detected.</p>
       )}
     </div>

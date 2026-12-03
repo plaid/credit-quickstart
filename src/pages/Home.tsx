@@ -40,7 +40,7 @@ const Home: React.FC = () => {
     const restoreState = async () => {
       const [webhookData, status] = await Promise.all([
         callMyServer<{ webhookUrl: string }>("/server/tokens/webhook_url"),
-        callMyServer<{ hasUser: boolean; plaidUserId: string | null; reportReady: boolean; homeLending: boolean; gseSharing: boolean; hasEmploymentRefresh: boolean; enabledProducts: string[] }>("/server/users/status"),
+        callMyServer<{ hasUser: boolean; plaidUserId: string | null; homeLending: boolean; gseSharing: boolean; hasEmploymentRefresh: boolean; enabledProducts: string[] }>("/server/users/status"),
       ]);
 
       if (webhookData?.webhookUrl) setWebhookUrl(webhookData.webhookUrl);
@@ -129,7 +129,7 @@ const Home: React.FC = () => {
 
   const handleLinkComplete = () => {
     setDebugInfo(
-      "Bank accounts connected! Waiting for Plaid to generate your report...\n\nPlaid will send a USER_CHECK_REPORT_READY webhook when the report is ready."
+      "Bank accounts connected! Waiting for Plaid to generate your report...\n\nPlaid will send a CRA_REPORT_READY webhook when the report is ready."
     );
     setFlowState(FlowState.REPORT_PENDING);
   };

@@ -3,11 +3,12 @@ import { showAsCurrency } from "../../lib/utils";
 import TransactionTable from "./TransactionTable";
 import { BaseReportTransaction } from "../../lib/types";
 import ProductErrors from "./ProductErrors";
+import { productErrors } from "../../lib/report";
 
 const BaseReportView: React.FC = () => {
   const { baseReport } = useAppContext();
 
-  if (baseReport?.errors?.length) {
+  if (baseReport && productErrors(baseReport).length) {
     return <ProductErrors product={baseReport} />;
   }
   if (!baseReport?.items?.length) {

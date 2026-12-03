@@ -8,7 +8,6 @@ const DEFAULT_RECORD = {
   plaidUserId: null,
   linkToken: null,
   reportId: null,
-  reportReady: false,
   employmentRefreshReportId: null,
   legacyReportKey: null,
   pendingLegacyReport: null,

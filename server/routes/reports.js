@@ -83,6 +83,7 @@ router.get("/employment_refresh", async (req, res, next) => {
 // request for each report generates a legacy report from the same Items. It's
 // a separate snapshot, so it can include data newer than the report on screen.
 const LEGACY_REPORT_TIMEOUT_MS = 60_000;
+const LEGACY_REPORT_RETRY_AFTER_MS = 5 * 60_000;
 const LEGACY_NOT_READY_CODES = ["PRODUCT_NOT_READY", "CONSUMER_REPORT_NOT_FOUND"];
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -102,10 +103,16 @@ const legacyReportKeyFor = (record) => `${record.reportId}:${record.employmentRe
 const prepareLegacyReport = async (record, reportKey) => {
   if (record.legacyReportKey === reportKey) return true;
 
-  // After a timeout, a retry keeps waiting for the report already requested.
+  // After a timeout, a retry keeps waiting for the report already requested,
+  // unless that request is old enough that it probably failed.
   let pending = record.pendingLegacyReport;
-  if (pending?.reportKey !== reportKey) {
-    pending = { reportKey, previousReportId: await latestLegacyReportId(record.plaidUserId) };
+  const pendingIsStale = Date.now() - (pending?.requestedAt ?? 0) > LEGACY_REPORT_RETRY_AFTER_MS;
+  if (pending?.reportKey !== reportKey || pendingIsStale) {
+    pending = {
+      reportKey,
+      requestedAt: Date.now(),
+      previousReportId: await latestLegacyReportId(record.plaidUserId),
+    };
     await plaidClient.craCheckReportCreate({
       user_id: record.plaidUserId,
       // Required here. Without WEBHOOK_URL this app polls instead, so the
@@ -182,11 +189,15 @@ const fetchPdfWhenReady = async (fetchPdf, record) => {
   }
 };
 
-const sendPdf = (fetchPdf, filename) => async (req, res, next) => {
+const sendPdf = (fetchPdf, filename, { homeLendingOnly = false } = {}) => async (req, res, next) => {
   try {
     const record = getRecord();
     if (!record.plaidUserId || !record.reportId) {
       reportNotReady(res, "No report found.");
+      return;
+    }
+    if (homeLendingOnly && !record.homeLending) {
+      res.status(400).json({ error: "No home lending user found." });
       return;
     }
     if (!(await prepareLegacyReportOnce(record))) {
@@ -219,7 +230,8 @@ router.get(
         { user_id: record.plaidUserId, reports_requested: ["voa"] },
         { responseType: "arraybuffer" }
       ),
-    "voa_report.pdf"
+    "voa_report.pdf",
+    { homeLendingOnly: true }
   )
 );
 
@@ -231,7 +243,8 @@ router.get(
         { user_id: record.plaidUserId, reports_requested: ["employment_refresh"] },
         { responseType: "arraybuffer" }
       ),
-    "employment_refresh_report.pdf"
+    "employment_refresh_report.pdf",
+    { homeLendingOnly: true }
   )
 );
 
@@ -305,7 +318,7 @@ router.post("/refresh", async (req, res, next) => {
     const products = reportProducts(record);
     const reportId = await createReport(record, newClientReportId("loan-application-refresh"), products);
     console.log(`craReportCreate succeeded — ${reportId}, products: [${products.map((p) => p.product).join(", ")}]`);
-    await updateRecord({ reportId, reportReady: false });
+    await updateRecord({ reportId });
     res.json({ status: "success" });
   } catch (error) {
     next(error);

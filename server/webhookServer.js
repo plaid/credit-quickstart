@@ -40,9 +40,7 @@ app.post("/server/receive_webhook", async (req, res, next) => {
       // /cra/report/create returns its report_id, so only the report generated
       // after Link needs its report_id from the webhook.
       if (!record.reportId && reportId) {
-        await updateRecord({ reportId, reportReady: true });
-      } else if (reportId === record.reportId) {
-        await updateRecord({ reportReady: true });
+        await updateRecord({ reportId });
       }
       const mainServerPort = process.env.APP_PORT || 3001;
       await fetch(`http://localhost:${mainServerPort}/internal/report-ready`, { method: "POST" });
