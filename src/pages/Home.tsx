@@ -8,7 +8,8 @@ import ApplicantForm from "../components/steps/ApplicantForm";
 import LinkConnect from "../components/steps/LinkConnect";
 import ReportPending from "../components/steps/ReportPending";
 import ReportDashboard from "../components/steps/ReportDashboard";
-import { ApplicantFormData } from "../lib/types";
+import { ApplicantFormData, CraReportResponse } from "../lib/types";
+import { applyReport, employmentRefreshFrom } from "../lib/report";
 import { useState, useEffect } from "react";
 
 const Home: React.FC = () => {
@@ -39,7 +40,7 @@ const Home: React.FC = () => {
     const restoreState = async () => {
       const [webhookData, status] = await Promise.all([
         callMyServer<{ webhookUrl: string }>("/server/tokens/webhook_url"),
-        callMyServer<{ hasUser: boolean; plaidUserId: string | null; reportReady: boolean; homeLending: boolean; gseSharing: boolean; enabledProducts: string[] }>("/server/users/status"),
+        callMyServer<{ hasUser: boolean; plaidUserId: string | null; homeLending: boolean; gseSharing: boolean; hasEmploymentRefresh: boolean; enabledProducts: string[] }>("/server/users/status"),
       ]);
 
       if (webhookData?.webhookUrl) setWebhookUrl(webhookData.webhookUrl);
@@ -49,32 +50,32 @@ const Home: React.FC = () => {
         if (status.homeLending) setIsHomeLending(true);
         if (status.gseSharing) setIsGseSharing(true);
         if (status.enabledProducts) setEnabledProducts(status.enabledProducts);
-        const betaErrors: string[] = [];
-        const logBetaError = (msg: string) => betaErrors.push(msg);
-
-        const eps = status.enabledProducts ?? ["network_insights", "cashflow_insights", "lend_score"];
-        const [baseReport, incomeInsights, networkInsights, cashflowInsights, lendScore] =
-          await Promise.all([
-            callMyServer("/server/reports/base_report"),
-            callMyServer("/server/reports/income_insights"),
-            eps.includes("network_insights") ? callMyServer("/server/reports/network_insights", false, null, logBetaError) : null,
-            eps.includes("cashflow_insights") ? callMyServer("/server/reports/cashflow_insights", false, null, logBetaError) : null,
-            eps.includes("lend_score") ? callMyServer("/server/reports/lend_score", false, null, logBetaError) : null,
-          ]);
-        if (baseReport && incomeInsights) {
-          setBaseReport(baseReport);
-          setIncomeInsights(incomeInsights);
-          if (networkInsights) setNetworkInsights(networkInsights);
-          if (cashflowInsights) setCashflowInsights(cashflowInsights);
-          if (lendScore) setLendScore(lendScore);
-          if (status.homeLending) {
-            const homeLendingData = await callMyServer("/server/reports/home_lending", false, null, logBetaError);
-            if (homeLendingData) setHomeLendingData(homeLendingData);
+        const loadEmploymentRefresh = status.homeLending && status.hasEmploymentRefresh;
+        let employmentRefreshError = "";
+        const [response, employmentRefresh] = await Promise.all([
+          callMyServer<CraReportResponse>("/server/reports/report"),
+          loadEmploymentRefresh
+            ? callMyServer<CraReportResponse>("/server/reports/employment_refresh", false, null, (msg) => {
+                employmentRefreshError = msg;
+              })
+            : null,
+        ]);
+        if (response) {
+          const problems = applyReport(
+            response,
+            { setBaseReport, setIncomeInsights, setNetworkInsights, setCashflowInsights, setLendScore, setHomeLendingData },
+            { enabled: status.homeLending, employmentRefresh: employmentRefreshFrom(employmentRefresh) }
+          );
+          if (employmentRefreshError) problems.push(employmentRefreshError);
+          if (problems.length > 0) {
+            setDebugInfo(`Report restored.\n\nWarnings:\n${problems.join("\n")}`);
           }
-          if (betaErrors.length > 0) {
-            setDebugInfo(`Report restored.\n\nWarnings:\n${betaErrors.join("\n")}`);
-          }
-          setFlowState(FlowState.REPORT_READY);
+          // An Employment Refresh that's still generating resumes waiting for it.
+          setFlowState(
+            employmentRefreshError.includes("REPORT_NOT_READY")
+              ? FlowState.EMPLOYMENT_REFRESH_PENDING
+              : FlowState.REPORT_READY
+          );
         } else {
           setFlowState(FlowState.REPORT_PENDING);
         }
@@ -136,7 +137,7 @@ const Home: React.FC = () => {
 
   const handleLinkComplete = () => {
     setDebugInfo(
-      "Bank accounts connected! Waiting for Plaid to generate your report...\n\nPlaid will send a USER_CHECK_REPORT_READY webhook when the report is ready."
+      "Bank accounts connected! Waiting for Plaid to generate your report...\n\nPlaid will send a CRA_REPORT_READY webhook when the report is ready."
     );
     setFlowState(FlowState.REPORT_PENDING);
   };

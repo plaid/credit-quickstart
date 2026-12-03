@@ -1,9 +1,11 @@
 import { useState } from "react";
-import { HomeLendingData, VoaAmountField, VoaAccount, EmploymentRefreshTransaction } from "../../lib/types";
+import { BaseReportAccount, HomeLendingData, VoaAmountField, EmploymentRefreshTransaction } from "../../lib/types";
 import { showAsCurrency, formatDate, formatCategory, callMyServer } from "../../lib/utils";
+import { usePdfDownload } from "../../lib/usePdfDownload";
 import { useAppContext } from "../../context/AppContext";
 import { FlowState } from "../../lib/constants";
 import TransactionTable from "./TransactionTable";
+import ProductErrors from "./ProductErrors";
 
 interface HomeLendingViewProps {
   data: HomeLendingData | null;
@@ -18,9 +20,10 @@ const formatVoaAmount = (field: VoaAmountField | null | undefined) => {
   return Math.abs(field.amount).toLocaleString("en-US", { style: "currency", currency });
 };
 
-const AccountCard: React.FC<{ account: VoaAccount }> = ({ account }) => {
+const AccountCard: React.FC<{ account: BaseReportAccount }> = ({ account }) => {
   const [showTxns, setShowTxns] = useState(false);
-  const txns = account.transactions_insights?.all_transactions ?? [];
+  const txns = account.transactions ?? [];
+  const txnDates = txns.map((t) => t.date).sort();
   const owner = account.owners?.[0];
 
   return (
@@ -41,7 +44,9 @@ const AccountCard: React.FC<{ account: VoaAccount }> = ({ account }) => {
             {account.ownership_type && account.ownership_type !== "unknown" && (
               <span className="text-xs text-gray-400 capitalize">{formatCategory(account.ownership_type)}</span>
             )}
-            <span className="text-xs text-gray-400">{account.days_available} days history</span>
+            {account.days_available != null && (
+              <span className="text-xs text-gray-400">{account.days_available} days history</span>
+            )}
           </div>
         </div>
         <div className="text-right shrink-0 ml-4">
@@ -91,9 +96,9 @@ const AccountCard: React.FC<{ account: VoaAccount }> = ({ account }) => {
           >
             <span>
               {txns.length} transaction{txns.length !== 1 ? "s" : ""}
-              {account.transactions_insights.start_date && account.transactions_insights.end_date && (
+              {txnDates.length > 0 && (
                 <span className="text-gray-400 ml-1">
-                  ({formatDate(account.transactions_insights.start_date)} – {formatDate(account.transactions_insights.end_date)})
+                  ({formatDate(txnDates[0])} – {formatDate(txnDates[txnDates.length - 1])})
                 </span>
               )}
             </span>
@@ -111,42 +116,26 @@ const AccountCard: React.FC<{ account: VoaAccount }> = ({ account }) => {
 };
 
 const EmploymentRefreshSection: React.FC<{
-  data: NonNullable<HomeLendingData["report"]>["employment_refresh"] | null | undefined;
+  data: HomeLendingData["employmentRefresh"];
 }> = ({ data }) => {
-  const { setFlowState, setHomeLendingData } = useAppContext();
+  const { setFlowState } = useAppContext();
   const [showTxns, setShowTxns] = useState<Record<string, boolean>>({});
   const [refreshing, setRefreshing] = useState(false);
-  const [pdfError, setPdfError] = useState<string | null>(null);
+  const { download: handleDownloadPdf, downloading, error: pdfError } = usePdfDownload(
+    "/server/reports/home_lending_employment_pdf",
+    "employment_refresh_report.pdf"
+  );
 
   const handleRefresh = async () => {
     setRefreshing(true);
     const result = await callMyServer("/server/reports/refresh_employment", true, {});
     setRefreshing(false);
     if (result) {
-      setHomeLendingData(null);
       setFlowState(FlowState.EMPLOYMENT_REFRESH_PENDING);
     }
   };
 
-  const handleDownloadPdf = async () => {
-    setPdfError(null);
-    const response = await fetch("/server/reports/home_lending_employment_pdf");
-    if (!response.ok) {
-      setPdfError("Failed to download employment PDF.");
-      return;
-    }
-    const blob = await response.blob();
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "employment_refresh_report.pdf";
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(url), 5000);
-  };
-
-  const allTxns = data?.items.flatMap((item) => item.accounts.flatMap((a) => a.transactions)) ?? [];
+  const allTxns = data?.items?.flatMap((item) => item.accounts.flatMap((a) => a.transactions)) ?? [];
 
   return (
     <div className="border border-gray-200 rounded-lg overflow-hidden">
@@ -154,7 +143,9 @@ const EmploymentRefreshSection: React.FC<{
         <div>
           <div className="flex items-center gap-2">
             <span className="text-xs bg-purple-100 text-purple-700 px-2 py-0.5 rounded font-medium">Employment Refresh</span>
-            {data && <span className="text-xs text-gray-400">{new Date(data.generated_time).toLocaleString()}</span>}
+            {data?.metadata?.generated_time && (
+              <span className="text-xs text-gray-400">{new Date(data.metadata.generated_time).toLocaleString()}</span>
+            )}
           </div>
           <p className="text-xs text-purple-700 mt-0.5">
             Lightweight refresh that verifies continued employment via deposit patterns — no re-running Link required.
@@ -164,8 +155,12 @@ const EmploymentRefreshSection: React.FC<{
         <div className="flex flex-col items-end gap-1 ml-4 shrink-0">
           <div className="flex gap-2">
             {data && (
-              <button onClick={handleDownloadPdf} className="text-sm bg-white border border-gray-300 text-gray-700 px-3 py-1.5 rounded hover:bg-gray-50 font-medium">
-                Download PDF
+              <button
+                onClick={handleDownloadPdf}
+                disabled={downloading}
+                className="text-sm bg-white border border-gray-300 text-gray-700 px-3 py-1.5 rounded hover:bg-gray-50 disabled:opacity-50 font-medium"
+              >
+                {downloading ? "Preparing PDF..." : "Download PDF"}
               </button>
             )}
             <button
@@ -180,6 +175,8 @@ const EmploymentRefreshSection: React.FC<{
         </div>
       </div>
 
+      {data && <ProductErrors product={data} />}
+
       {!data ? (
         <div className="px-4 py-6 text-center text-gray-400">
           <p className="text-sm">No Employment Refresh data yet.</p>
@@ -188,13 +185,15 @@ const EmploymentRefreshSection: React.FC<{
       ) : (
         <div className="divide-y divide-gray-100">
           <div className="px-4 py-2 text-xs text-gray-500">
-            {data.days_requested} days · {allTxns.length} deposit{allTxns.length !== 1 ? "s" : ""} detected
+            {data.metadata?.days_requested} days · {allTxns.length} deposit{allTxns.length !== 1 ? "s" : ""} detected
           </div>
-          {data.items.map((item, i) => (
+          {data.items?.map((item, i) => (
             <div key={item.item_id ?? i}>
               <div className="px-4 py-2 bg-gray-50 flex items-center justify-between">
                 <span className="text-sm font-semibold text-gray-700">{item.institution_name}</span>
-                <span className="text-xs text-gray-400">Updated {new Date(item.last_update_time).toLocaleString()}</span>
+                {item.date_last_updated && (
+                  <span className="text-xs text-gray-400">Updated {new Date(item.date_last_updated).toLocaleString()}</span>
+                )}
               </div>
               {item.accounts.map((account) => (
                 <div key={account.account_id} className="border-t border-gray-100">
@@ -217,8 +216,8 @@ const EmploymentRefreshSection: React.FC<{
                         <span>Description</span>
                         <span className="text-right">Date</span>
                       </div>
-                      {[...account.transactions].sort((a, b) => b.date.localeCompare(a.date)).map((txn: EmploymentRefreshTransaction, j) => (
-                        <div key={j} className="grid grid-cols-2 px-4 py-2 text-xs">
+                      {[...account.transactions].sort((a, b) => b.date.localeCompare(a.date)).map((txn: EmploymentRefreshTransaction) => (
+                        <div key={txn.transaction_id} className="grid grid-cols-2 px-4 py-2 text-xs">
                           <span className="text-gray-700">{txn.original_description}</span>
                           <span className="text-gray-500 text-right">
                             {formatDate(txn.date)}
@@ -325,25 +324,10 @@ const SharingTokenSection: React.FC = () => {
 
 const HomeLendingView: React.FC<HomeLendingViewProps> = ({ data }) => {
   const { isGseSharing } = useAppContext();
-  const [pdfError, setPdfError] = useState<string | null>(null);
-
-  const handleDownloadPdf = async () => {
-    setPdfError(null);
-    const response = await fetch("/server/reports/home_lending_pdf");
-    if (!response.ok) {
-      setPdfError("Failed to download VOA PDF.");
-      return;
-    }
-    const blob = await response.blob();
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "voa_report.pdf";
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(url), 5000);
-  };
+  const { download: handleDownloadPdf, downloading, error: pdfError } = usePdfDownload(
+    "/server/reports/home_lending_pdf",
+    "voa_report.pdf"
+  );
 
   if (!data) {
     return (
@@ -353,7 +337,7 @@ const HomeLendingView: React.FC<HomeLendingViewProps> = ({ data }) => {
     );
   }
 
-  const voa = data.report?.voa;
+  const voa = data.voa;
   if (!voa) {
     return (
       <div className="text-center py-10 text-gray-400">
@@ -363,9 +347,7 @@ const HomeLendingView: React.FC<HomeLendingViewProps> = ({ data }) => {
   }
 
   const allAccounts = voa.items?.flatMap((item) => item.accounts ?? []) ?? [];
-  const totalTxnCount = allAccounts.reduce(
-    (sum, a) => sum + (a.transactions_insights?.all_transactions?.length ?? 0), 0
-  );
+  const totalTxnCount = allAccounts.reduce((sum, a) => sum + (a.transactions?.length ?? 0), 0);
 
   return (
     <div className="space-y-6">
@@ -374,27 +356,37 @@ const HomeLendingView: React.FC<HomeLendingViewProps> = ({ data }) => {
         <div className="space-y-0.5">
           <div className="flex items-center gap-2">
             <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded font-medium">VOA Report</span>
-            <span className="text-xs text-gray-400">
-              {new Date(voa.generated_time).toLocaleString()}
-            </span>
+            {voa.metadata?.generated_time && (
+              <span className="text-xs text-gray-400">
+                {new Date(voa.metadata.generated_time).toLocaleString()}
+              </span>
+            )}
           </div>
           <p className="text-xs text-gray-400">
-            {voa.days_requested} days requested · {allAccounts.length} account{allAccounts.length !== 1 ? "s" : ""} · {totalTxnCount.toLocaleString()} transactions
+            {voa.metadata?.days_requested} days requested · {allAccounts.length} account{allAccounts.length !== 1 ? "s" : ""} · {totalTxnCount.toLocaleString()} transactions
           </p>
         </div>
         <div className="flex flex-col items-end gap-1">
           <button
             onClick={handleDownloadPdf}
-            className="text-sm bg-white border border-gray-300 text-gray-700 px-3 py-1.5 rounded hover:bg-gray-50 font-medium flex items-center gap-1.5"
+            disabled={downloading}
+            className="text-sm bg-white border border-gray-300 text-gray-700 px-3 py-1.5 rounded hover:bg-gray-50 disabled:opacity-50 font-medium flex items-center gap-1.5"
           >
-            Download PDF
+            {downloading ? "Preparing PDF..." : "Download PDF"}
           </button>
           {pdfError && <p className="text-xs text-red-600">{pdfError}</p>}
+          {voa.gse_reference_id && (
+            <p className="text-xs text-gray-400">
+              GSE reference ID <span className="font-mono text-gray-600 select-all">{voa.gse_reference_id}</span>
+            </p>
+          )}
         </div>
       </div>
 
+      <ProductErrors product={voa} />
+
       {/* Inflow / Outflow summary */}
-      {(voa.attributes?.total_inflow_amount != null || voa.attributes?.total_outflow_amount != null) && (
+      {voa.attributes && (voa.attributes.total_inflow_amount != null || voa.attributes.total_outflow_amount != null) && (
         <div className="grid grid-cols-2 gap-4">
           <div className="bg-green-50 border border-green-100 rounded-lg p-4">
             <p className="text-xs text-green-700 font-medium uppercase tracking-wide mb-1">Total Inflow</p>
@@ -423,9 +415,9 @@ const HomeLendingView: React.FC<HomeLendingViewProps> = ({ data }) => {
           <div className="flex items-center gap-2 mb-3">
             <h3 className="text-sm font-semibold text-gray-700">{item.institution_name}</h3>
             <span className="text-xs text-gray-400 font-mono">{item.institution_id}</span>
-            {item.last_update_time && (
+            {item.date_last_updated && (
               <span className="text-xs text-gray-400 ml-auto">
-                Updated {new Date(item.last_update_time).toLocaleString()}
+                Updated {new Date(item.date_last_updated).toLocaleString()}
               </span>
             )}
           </div>
@@ -438,7 +430,7 @@ const HomeLendingView: React.FC<HomeLendingViewProps> = ({ data }) => {
       ))}
 
       {/* Employment Refresh */}
-      <EmploymentRefreshSection data={data.report?.employment_refresh} />
+      <EmploymentRefreshSection data={data.employmentRefresh} />
 
       {/* GSE sharing token — only shown when GSE sharing was enabled on the application */}
       {isGseSharing && <SharingTokenSection />}

@@ -39,7 +39,7 @@ const TransactionTable: React.FC<TransactionTableProps> = ({ transactions }) => 
                 {formatDate(txn.date)}
               </td>
               <td className="py-2 px-3 text-gray-800">
-                {txn.merchant_name || txn.name || txn.description || txn.original_description || "—"}
+                {txn.merchant_name || txn.original_description || "—"}
               </td>
               <td className="py-2 px-3 text-gray-500 text-xs">
                 {txn.credit_category ? (

@@ -100,3 +100,22 @@ export const formatDate = function (dateStr: string): string {
     day: "numeric",
   });
 };
+
+// Returns an error message, or null once the download has started.
+export const downloadPdf = async (endpoint: string, filename: string): Promise<string | null> => {
+  const response = await fetch(endpoint);
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    return data.error_message ?? data.error ?? "Failed to download PDF.";
+  }
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+  return null;
+};

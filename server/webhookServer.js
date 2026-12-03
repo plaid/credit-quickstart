@@ -1,7 +1,7 @@
 import dotenv from "dotenv";
 import express from "express";
 import { exec } from "child_process";
-import { loadStore, updateRecord } from "./store.js";
+import { getRecord, loadStore, updateRecord } from "./store.js";
 
 dotenv.config();
 
@@ -21,11 +21,33 @@ app.post("/server/receive_webhook", async (req, res, next) => {
     const webhookType = req.body.webhook_type;
     const webhookCode = req.body.webhook_code;
 
-    if (webhookType === "CHECK_REPORT" && webhookCode === "USER_CHECK_REPORT_READY") {
-      console.log("CRA report is ready! Updating store.");
-      await updateRecord({ reportReady: true });
+    if (webhookType === "CRA_REPORT" && webhookCode === "CRA_REPORT_READY") {
+      // Sent once per report, whether all, some, or none of its products
+      // succeeded. Failed products return their errors from /cra/report/get.
+      const { report_id: reportId, user_id: userId, successful_products = [], failed_products = [] } = req.body;
+      console.log(
+        `CRA report ${reportId} is ready. Succeeded: [${successful_products.map((p) => p.product).join(", ")}]` +
+          ` Failed: [${failed_products.map((p) => p.product).join(", ")}]`
+      );
+      // The main server writes the store, so reload it before reading.
+      await loadStore();
+      const record = getRecord();
+      if (userId !== record.plaidUserId) {
+        console.log("Webhook is for a previous user; ignoring.");
+        res.json({ status: "received" });
+        return;
+      }
+      // /cra/report/create returns its report_id, so only the report generated
+      // after Link needs its report_id from the webhook.
+      if (!record.reportId && reportId) {
+        await updateRecord({ reportId });
+      }
       const mainServerPort = process.env.APP_PORT || 3001;
       await fetch(`http://localhost:${mainServerPort}/internal/report-ready`, { method: "POST" });
+    } else if (webhookType === "CHECK_REPORT" && webhookCode === "USER_CHECK_REPORT_READY") {
+      // From the legacy report generated for PDF downloads. The main server
+      // polls for it, so there's nothing to do here.
+      console.log("Legacy report for PDF downloads is ready.");
     } else if (webhookType === "LINK" && webhookCode === "SESSION_FINISHED") {
       // Logged for visibility; this flow doesn't need the public tokens.
       console.log(`Link session finished: ${req.body.status}`);

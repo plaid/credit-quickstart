@@ -28,12 +28,12 @@ const ReportDashboard: React.FC = () => {
     setPendingReportTab,
   } = useAppContext();
 
-  const owner = baseReport?.report?.items
+  const owner = baseReport?.items
     ?.flatMap((item) => item.accounts ?? [])
     ?.flatMap((account) => account.owners ?? [])
     ?.find((o) => o.names?.length > 0 || o.phone_numbers?.length > 0);
-  const dateGenerated = baseReport?.report?.date_generated
-    ? new Date(baseReport.report.date_generated).toLocaleString()
+  const dateGenerated = baseReport?.metadata?.generated_time
+    ? new Date(baseReport.metadata.generated_time).toLocaleString()
     : null;
   const [activeTab, setActiveTab] = useState<ReportTab>((pendingReportTab as ReportTab) ?? "base_report");
 

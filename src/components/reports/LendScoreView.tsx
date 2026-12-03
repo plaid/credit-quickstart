@@ -1,4 +1,5 @@
 import { LendScoreData } from "../../lib/types";
+import ProductErrors from "./ProductErrors";
 
 const REASON_CODE_LABELS: Record<string, string> = {
   PCS0201: "Low bank account balance",
@@ -77,14 +78,16 @@ const LendScoreView: React.FC<LendScoreViewProps> = ({ data }) => {
     );
   }
 
-  const report = data.report;
-  const lendScore = report?.lend_score;
+  const generatedTime = data.metadata?.generated_time;
+  // V1 returns a single GENERALIST score.
+  const lendScore = data.scores?.find((s) => s.variant === "GENERALIST") ?? data.scores?.[0];
 
   return (
     <div className="space-y-6">
-      {report?.generated_time && (
+      <ProductErrors product={data} />
+      {generatedTime && (
         <p className="text-xs text-gray-400">
-          Generated: <span className="font-medium text-gray-600">{new Date(report.generated_time).toLocaleString()}</span>
+          Generated: <span className="font-medium text-gray-600">{new Date(generatedTime).toLocaleString()}</span>
         </p>
       )}
 
@@ -101,10 +104,10 @@ const LendScoreView: React.FC<LendScoreViewProps> = ({ data }) => {
         <div className="bg-white border border-gray-200 rounded-lg p-5 space-y-4">
           {lendScore.score != null ? (
             <ScoreGauge score={lendScore.score} />
-          ) : lendScore.error_reason ? (
+          ) : lendScore.error_code ? (
             <div className="bg-yellow-50 border border-yellow-200 rounded p-3">
               <p className="text-sm text-yellow-800 font-medium">Score unavailable</p>
-              <p className="text-xs text-yellow-700 mt-1">{lendScore.error_reason}</p>
+              <p className="text-xs text-yellow-700 mt-1 font-mono">{lendScore.error_code}</p>
             </div>
           ) : (
             <p className="text-sm text-gray-400 italic">Score unavailable</p>

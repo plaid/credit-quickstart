@@ -1,6 +1,7 @@
 import express from "express";
 import plaidClient from "../plaid.js";
-import { getRecord } from "../store.js";
+import { getRecord, updateRecord } from "../store.js";
+import { DAYS_REQUESTED, REPORT_SETTINGS, newClientReportId, reportProducts } from "../cra.js";
 
 const router = express.Router();
 
@@ -24,35 +25,26 @@ router.post("/create_link_token", async (req, res, next) => {
 
     const webhookUrl = process.env.WEBHOOK_URL || "";
 
-    const enabledProducts = record.enabledProducts ?? ["network_insights", "cashflow_insights", "lend_score"];
-
-    const craOptions = { days_requested: 730 };
-    if (enabledProducts.includes("cashflow_insights")) craOptions.cashflow_insights = { attributes_version: "CFI1" };
-    if (enabledProducts.includes("lend_score")) craOptions.lend_score = { lend_score_version: "LS1" };
-    if (enabledProducts.includes("network_insights")) craOptions.network_insights = { network_insights_version: "NI1" };
-
-    if (record.gseSharing) {
-      craOptions.base_report = {
-        gse_options: {
-          report_types: ["VOA"],
-        },
-      };
-    }
-
-    const products = ["cra_base_report"];
-    if (enabledProducts.includes("network_insights")) products.push("cra_network_insights");
-    if (enabledProducts.includes("cashflow_insights")) products.push("cra_cashflow_insights");
-    if (enabledProducts.includes("lend_score")) products.push("cra_lend_score");
-
+    // Plaid Check generates this report when the user finishes Link, and sends
+    // its report_id in the CRA_REPORT_READY webhook.
+    const products = reportProducts(record);
     const linkTokenRequest = {
       user_id: record.plaidUserId,
       user: { client_user_id: record.clientUserId },
       client_name: "Platypus Lending",
-      products,
+      products: products.map(({ product }) => product),
       country_codes: ["US"],
       language: "en",
-      cra_options: craOptions,
-      consumer_report_permissible_purpose: "ACCOUNT_REVIEW_CREDIT",
+      consumer_report_permissible_purpose: REPORT_SETTINGS.consumer_report_permissible_purpose,
+      // There's no GSE option here: every cra_home_lending_voa report includes a
+      // gse_reference_id, and the GSE sharing token is created on request.
+      cra_report_parameter: {
+        scope: REPORT_SETTINGS.scope,
+        decision_stage: REPORT_SETTINGS.decision_stage,
+        client_report_id: newClientReportId("loan-application"),
+        days_requested: DAYS_REQUESTED,
+        products,
+      },
       enable_multi_item_link: true,
     };
 
@@ -61,8 +53,10 @@ router.post("/create_link_token", async (req, res, next) => {
     }
 
     const response = await plaidClient.linkTokenCreate(linkTokenRequest);
-    console.log(`Link token created — products: [${products.join(", ")}], gse_options: ${!!record.gseSharing}`);
-    res.json({ linkToken: response.data.link_token });
+    const linkToken = response.data.link_token;
+    await updateRecord({ linkToken, reportId: null });
+    console.log(`Link token created — products: [${linkTokenRequest.products.join(", ")}]`);
+    res.json({ linkToken });
   } catch (error) {
     next(error);
   }

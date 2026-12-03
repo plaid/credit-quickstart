@@ -2,6 +2,7 @@ import express from "express";
 import { v4 as uuidv4 } from "uuid";
 import plaidClient from "../plaid.js";
 import { getRecord, updateRecord, resetStore } from "../store.js";
+import { DEFAULT_BETA_PRODUCTS } from "../cra.js";
 
 const router = express.Router();
 
@@ -40,19 +41,22 @@ router.post("/create", async (req, res, next) => {
     const userCreateRequest = {
       client_user_id: clientUserId,
       identity: identityObj,
+      // Teams that used Plaid Check before December 10, 2025 default to the
+      // legacy user_token API; this opts them into the user_id API.
+      with_upgraded_user: true,
     };
 
     const userCreateResponse = await plaidClient.userCreate(userCreateRequest);
 
     const plaidUserId = userCreateResponse.data.user_id;
 
+    await resetStore();
     await updateRecord({
       clientUserId,
       plaidUserId,
-      reportReady: false,
       homeLending: !!homeLending,
       gseSharing: !!gseSharing,
-      enabledProducts: Array.isArray(enabledProducts) ? enabledProducts : ["network_insights", "cashflow_insights", "lend_score"],
+      enabledProducts: Array.isArray(enabledProducts) ? enabledProducts : DEFAULT_BETA_PRODUCTS,
     });
 
     console.log(`Created user with Plaid user_id: ${plaidUserId}`);
@@ -77,10 +81,10 @@ router.get("/status", async (req, res, next) => {
     res.json({
       hasUser: !!record.plaidUserId,
       plaidUserId: record.plaidUserId,
-      reportReady: record.reportReady,
       homeLending: !!record.homeLending,
       gseSharing: !!record.gseSharing,
-      enabledProducts: record.enabledProducts ?? ["network_insights", "cashflow_insights", "lend_score"],
+      hasEmploymentRefresh: !!record.employmentRefreshReportId,
+      enabledProducts: record.enabledProducts ?? DEFAULT_BETA_PRODUCTS,
     });
   } catch (error) {
     next(error);
