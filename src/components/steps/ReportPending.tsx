@@ -86,7 +86,7 @@ const ReportPending: React.FC<ReportPendingProps> = ({ isRefresh = false, isEmpl
     const problems = applyReport(
       response,
       { setBaseReport, setIncomeInsights, setNetworkInsights, setCashflowInsights, setLendScore, setHomeLendingData },
-      { enabled: isHomeLending }
+      { enabled: isHomeLending, employmentRefresh: homeLendingDataRef.current?.employmentRefresh ?? null }
     );
     setDebugInfo(problems.length ? `Report loaded.\n\nWarnings:\n${problems.join("\n")}` : "Report loaded successfully.");
     setFlowState(FlowState.REPORT_READY);

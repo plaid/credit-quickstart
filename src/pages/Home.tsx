@@ -9,7 +9,7 @@ import LinkConnect from "../components/steps/LinkConnect";
 import ReportPending from "../components/steps/ReportPending";
 import ReportDashboard from "../components/steps/ReportDashboard";
 import { ApplicantFormData, CraReportResponse } from "../lib/types";
-import { applyReport } from "../lib/report";
+import { applyReport, employmentRefreshFrom } from "../lib/report";
 import { useState, useEffect } from "react";
 
 const Home: React.FC = () => {
@@ -50,20 +50,24 @@ const Home: React.FC = () => {
         if (status.homeLending) setIsHomeLending(true);
         if (status.gseSharing) setIsGseSharing(true);
         if (status.enabledProducts) setEnabledProducts(status.enabledProducts);
-        const response = await callMyServer<CraReportResponse>("/server/reports/report");
+        const loadEmploymentRefresh = status.homeLending && status.hasEmploymentRefresh;
+        const [response, employmentRefresh] = await Promise.all([
+          callMyServer<CraReportResponse>("/server/reports/report"),
+          loadEmploymentRefresh ? callMyServer<CraReportResponse>("/server/reports/employment_refresh") : null,
+        ]);
         if (response) {
-          const employmentRefresh = status.homeLending && status.hasEmploymentRefresh
-            ? await callMyServer<CraReportResponse>("/server/reports/employment_refresh")
-            : null;
           const problems = applyReport(
             response,
             { setBaseReport, setIncomeInsights, setNetworkInsights, setCashflowInsights, setLendScore, setHomeLendingData },
-            { enabled: status.homeLending, employmentRefresh }
+            { enabled: status.homeLending, employmentRefresh: employmentRefreshFrom(employmentRefresh) }
           );
           if (problems.length > 0) {
             setDebugInfo(`Report restored.\n\nWarnings:\n${problems.join("\n")}`);
           }
-          setFlowState(FlowState.REPORT_READY);
+          // An Employment Refresh that's still generating resumes waiting for it.
+          setFlowState(
+            loadEmploymentRefresh && !employmentRefresh ? FlowState.EMPLOYMENT_REFRESH_PENDING : FlowState.REPORT_READY
+          );
         } else {
           setFlowState(FlowState.REPORT_PENDING);
         }

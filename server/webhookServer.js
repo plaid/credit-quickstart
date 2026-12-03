@@ -24,7 +24,7 @@ app.post("/server/receive_webhook", async (req, res, next) => {
     if (webhookType === "CRA_REPORT" && webhookCode === "CRA_REPORT_READY") {
       // Sent once per report, whether all, some, or none of its products
       // succeeded. Failed products return their errors from /cra/report/get.
-      const { report_id: reportId, user_id: userId, successful_products, failed_products } = req.body;
+      const { report_id: reportId, user_id: userId, successful_products = [], failed_products = [] } = req.body;
       console.log(
         `CRA report ${reportId} is ready. Succeeded: [${successful_products.map((p) => p.product).join(", ")}]` +
           ` Failed: [${failed_products.map((p) => p.product).join(", ")}]`

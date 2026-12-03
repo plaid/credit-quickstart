@@ -75,7 +75,7 @@ Once the report is ready, you'll see tabs for each product:
 - **Home Lending** — Verification of Assets (VOA) report; only shown when the home lending checkbox was checked during application
 
 Additional actions:
-- **Download PDF** — full consumer report PDF
+- **Download PDF** — full consumer report PDF. `/cra/report/*` doesn't return PDFs yet, so the app generates a legacy report with [`/cra/check_report/create`](https://plaid.com/docs/api/products/check-legacy/#cracheck_reportcreate) and downloads its PDF. That report is a separate snapshot, so it can include newer data than the one on screen.
 - **Refresh data** — triggers a report refresh for the same user without re-running Link, demonstrating the [`/cra/report/create`](https://plaid.com/docs/api/products/check/#crareportcreate) flow. In Sandbox the refreshed report won't show new data since there's no new activity to pick up.
 - **Start Over** — resets the app
 

@@ -44,7 +44,7 @@ export const employmentRefreshFrom = (response: CraReportResponse | null): HomeL
 export const applyReport = (
   response: CraReportResponse,
   setters: ReportSetters,
-  homeLending: { enabled: boolean; employmentRefresh?: CraReportResponse | null }
+  homeLending: { enabled: boolean; employmentRefresh: HomeLendingData["employmentRefresh"] }
 ): string[] => {
   setters.setBaseReport(findProduct(response, "cra_base_report"));
   setters.setIncomeInsights(findProduct(response, "cra_income_insights"));
@@ -54,7 +54,7 @@ export const applyReport = (
   if (homeLending.enabled) {
     setters.setHomeLendingData({
       voa: findProduct(response, "cra_home_lending_voa"),
-      employmentRefresh: employmentRefreshFrom(homeLending.employmentRefresh ?? null),
+      employmentRefresh: homeLending.employmentRefresh,
     });
   }
   return [...describeWarnings(response), ...describeProductErrors(response)];
