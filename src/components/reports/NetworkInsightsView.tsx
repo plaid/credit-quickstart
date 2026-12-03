@@ -1,5 +1,6 @@
 import { NetworkInsightsData } from "../../lib/types";
 import { formatAttributeValue } from "../../lib/utils";
+import ProductErrors from "./ProductErrors";
 
 interface NetworkInsightsViewProps {
   data: NetworkInsightsData | null;
@@ -15,16 +16,15 @@ const NetworkInsightsView: React.FC<NetworkInsightsViewProps> = ({ data }) => {
     );
   }
 
-  const report = data.report;
-  const items = report?.items ?? [];
-  const attributes = report?.network_attributes;
-  const attributeEntries = attributes ? Object.entries(attributes) : [];
+  const generatedTime = data.metadata?.generated_time;
+  const attributeEntries = data.attributes ? Object.entries(data.attributes) : [];
 
   return (
     <div className="space-y-6">
-      {report?.generated_time && (
+      <ProductErrors product={data} />
+      {generatedTime && (
         <p className="text-xs text-gray-400">
-          Generated: <span className="font-medium text-gray-600">{new Date(report.generated_time).toLocaleString()}</span>
+          Generated: <span className="font-medium text-gray-600">{new Date(generatedTime).toLocaleString()}</span>
         </p>
       )}
 
@@ -36,20 +36,6 @@ const NetworkInsightsView: React.FC<NetworkInsightsViewProps> = ({ data }) => {
           and earned wage access.
         </p>
       </div>
-
-      {items.length > 0 && (
-        <div>
-          <h3 className="text-sm font-semibold text-gray-700 mb-3">Connected Institutions</h3>
-          <div className="space-y-2">
-            {items.map((item, i) => (
-              <div key={item.item_id ?? i} className="flex items-center justify-between py-2 px-3 bg-gray-50 rounded border border-gray-100">
-                <span className="text-sm text-gray-800 font-medium">{item.institution_name ?? "Unknown Institution"}</span>
-                <span className="text-xs text-gray-400 font-mono">{item.institution_id}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
 
       {attributeEntries.length > 0 && (
         <div>
@@ -65,7 +51,7 @@ const NetworkInsightsView: React.FC<NetworkInsightsViewProps> = ({ data }) => {
         </div>
       )}
 
-      {items.length === 0 && attributeEntries.length === 0 && (
+      {attributeEntries.length === 0 && (
         <p className="text-sm text-gray-400 text-center py-6">No network attribute data returned.</p>
       )}
     </div>

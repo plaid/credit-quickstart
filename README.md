@@ -11,6 +11,8 @@ A sample loan application demonstrating Plaid's [Check Consumer Report (CRA)](ht
 | LendScore | Beta |
 | Home Lending (VOA) | Early availability |
 
+The app uses the [`/cra/report/create`](https://plaid.com/docs/api/products/check/#crareportcreate) and [`/cra/report/get`](https://plaid.com/docs/api/products/check/#crareportget) endpoints. For the legacy `/cra/check_report/*` endpoints, see the [legacy API reference](https://plaid.com/docs/api/products/check-legacy/).
+
 For Statements, see the regular multi-product [Quickstart](https://github.com/plaid/quickstart).
 
 Plaid Check Consumer Report is Plaid's recommended solution for most credit use cases. For the legacy Income product, see [income-sample](https://github.com/plaid/income-sample).
@@ -59,6 +61,8 @@ Link uses [Multi-Item Link](https://plaid.com/docs/link/multi-item-link/), so af
 | `user_credit_profile_good` | any | Neutral cash flow, multiple gig economy income streams |
 | `user_credit_profile_poor` | any | Net loss cash flow, no consistent income source |
 
+`user_bank_income` has too few outgoing transactions for a LendScore V1 score, so use a `user_credit_profile_*` user to see one. To customize transactions and income, start from one of the credit templates in [Sandbox Studio](https://plaid.com/docs/sandbox/studio/).
+
 After connecting, the app waits for a webhook from Plaid indicating the report is ready. Without webhooks configured (see below), it polls automatically.
 
 Once the report is ready, you'll see tabs for each product:
@@ -72,12 +76,12 @@ Once the report is ready, you'll see tabs for each product:
 
 Additional actions:
 - **Download PDF** — full consumer report PDF
-- **Refresh data** — triggers a report refresh for the same user without re-running Link, demonstrating the [`/cra/check_report/create`](https://plaid.com/docs/api/products/check-legacy/#cracheck_reportcreate) flow. In Sandbox the refreshed report won't show new data since there's no new activity to pick up.
+- **Refresh data** — triggers a report refresh for the same user without re-running Link, demonstrating the [`/cra/report/create`](https://plaid.com/docs/api/products/check/#crareportcreate) flow. In Sandbox the refreshed report won't show new data since there's no new activity to pick up.
 - **Start Over** — resets the app
 
 ## Receiving webhooks
 
-Plaid sends a `USER_CHECK_REPORT_READY` webhook when your report is generated. To receive it locally, expose port 8002 with [ngrok](https://ngrok.com/):
+Plaid sends a `CRA_REPORT_READY` webhook when your report is generated. To receive it locally, expose port 8002 with [ngrok](https://ngrok.com/):
 
 ```
 ngrok http 8002

@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { useAppContext } from "../../context/AppContext";
 import { callMyServer } from "../../lib/utils";
 import { FlowState } from "../../lib/constants";
+import { describeProductErrors, describeWarnings, findProduct } from "../../lib/report";
+import { CraReportResponse, HomeLendingData } from "../../lib/types";
 
 const POLL_INTERVAL_MS = 5000;
 
@@ -18,9 +20,9 @@ const ReportPending: React.FC<ReportPendingProps> = ({ isRefresh = false, isEmpl
     setNetworkInsights,
     setCashflowInsights,
     setLendScore,
+    homeLendingData,
     setHomeLendingData,
     isHomeLending,
-    enabledProducts,
     webhookUrl,
     setDebugInfo,
     resetApp,
@@ -29,13 +31,13 @@ const ReportPending: React.FC<ReportPendingProps> = ({ isRefresh = false, isEmpl
   const eventSourceRef = useRef<EventSource | null>(null);
   const pollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const webhookUrlRef = useRef(webhookUrl);
-  const enabledProductsRef = useRef(enabledProducts);
+  const homeLendingDataRef = useRef(homeLendingData);
   useEffect(() => {
     webhookUrlRef.current = webhookUrl;
   }, [webhookUrl]);
   useEffect(() => {
-    enabledProductsRef.current = enabledProducts;
-  }, [enabledProducts]);
+    homeLendingDataRef.current = homeLendingData;
+  }, [homeLendingData]);
   const [isResetting, setIsResetting] = useState(false);
   const [pollingFallback, setPollingFallback] = useState(false);
 
@@ -47,60 +49,50 @@ const ReportPending: React.FC<ReportPendingProps> = ({ isRefresh = false, isEmpl
   };
 
   const fetchReports = async () => {
+    let coreError = "";
+    const logCoreError = (msg: string) => { coreError = msg; };
+
     if (isEmploymentRefresh) {
-      // Employment refresh only updates home lending data — the base report
-      // and all other tabs reflect the original loan application and stay unchanged.
-      let coreError = "";
-      const homeLendingData = await callMyServer(
-        "/server/reports/home_lending",
+      // Employment Refresh is its own report. The base report and all other
+      // tabs reflect the original loan application and stay unchanged.
+      const response = await callMyServer<CraReportResponse>(
+        "/server/reports/employment_refresh",
         false,
         null,
-        (msg) => { coreError = msg; }
+        logCoreError
       );
-      if (!homeLendingData) {
+      if (!response) {
         setDebugInfo(`Employment verification not ready yet — will retry.\n\n${coreError}`);
         return false;
       }
       if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
-      setHomeLendingData(homeLendingData);
-      setDebugInfo("Employment verification complete.");
+      setHomeLendingData({
+        voa: homeLendingDataRef.current?.voa ?? null,
+        employmentRefresh: findProduct(response, "cra_home_lending_voa") as HomeLendingData["employmentRefresh"],
+      });
+      const problems = describeProductErrors(response);
+      setDebugInfo(problems.length ? `Employment verification finished with errors:\n${problems.join("\n")}` : "Employment verification complete.");
       setPendingReportTab("home_lending");
       setFlowState(FlowState.REPORT_READY);
       return true;
     }
 
-    const betaErrors: string[] = [];
-    const logBetaError = (msg: string) => betaErrors.push(msg);
-
-    let coreError = "";
-    const logCoreError = (msg: string) => { coreError = msg; };
-
-    const [baseReport, incomeInsights, networkInsights, cashflowInsights, lendScore] =
-      await Promise.all([
-        callMyServer("/server/reports/base_report", false, null, logCoreError),
-        callMyServer("/server/reports/income_insights", false, null, logCoreError),
-        enabledProductsRef.current.includes("network_insights") ? callMyServer("/server/reports/network_insights", false, null, logBetaError) : null,
-        enabledProductsRef.current.includes("cashflow_insights") ? callMyServer("/server/reports/cashflow_insights", false, null, logBetaError) : null,
-        enabledProductsRef.current.includes("lend_score") ? callMyServer("/server/reports/lend_score", false, null, logBetaError) : null,
-      ]);
-    if (baseReport == null || incomeInsights == null) {
+    const response = await callMyServer<CraReportResponse>("/server/reports/report", false, null, logCoreError);
+    if (!response) {
       setDebugInfo(`Report not ready yet — will retry.\n\n${coreError}`);
       return false;
     }
     if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
-    setBaseReport(baseReport);
-    setIncomeInsights(incomeInsights);
-    if (networkInsights) setNetworkInsights(networkInsights);
-    if (cashflowInsights) setCashflowInsights(cashflowInsights);
-    if (lendScore) setLendScore(lendScore);
+    setBaseReport(findProduct(response, "cra_base_report"));
+    setIncomeInsights(findProduct(response, "cra_income_insights"));
+    setNetworkInsights(findProduct(response, "cra_network_insights"));
+    setCashflowInsights(findProduct(response, "cra_cashflow_insights"));
+    setLendScore(findProduct(response, "cra_lend_score"));
     if (isHomeLending) {
-      const homeLendingData = await callMyServer("/server/reports/home_lending");
-      if (homeLendingData) setHomeLendingData(homeLendingData);
+      setHomeLendingData({ voa: findProduct(response, "cra_home_lending_voa"), employmentRefresh: null });
     }
-    const statusMsg = betaErrors.length > 0
-      ? `Report loaded.\n\nWarnings:\n${betaErrors.join("\n")}`
-      : "Report loaded successfully.";
-    setDebugInfo(statusMsg);
+    const problems = [...describeWarnings(response), ...describeProductErrors(response)];
+    setDebugInfo(problems.length ? `Report loaded.\n\nWarnings:\n${problems.join("\n")}` : "Report loaded successfully.");
     setFlowState(FlowState.REPORT_READY);
     return true;
   };

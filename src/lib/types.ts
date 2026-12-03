@@ -32,12 +32,28 @@ export interface BaseReportOwner {
   }[];
 }
 
+export interface BaseReportTransaction {
+  transaction_id: string;
+  date: string;
+  original_description?: string;
+  amount: number;
+  merchant_name?: string | null;
+  pending?: boolean;
+  credit_category?: {
+    primary: string;
+    detailed?: string;
+  } | null;
+}
+
 export interface BaseReportAccount {
   account_id: string;
   name: string;
-  official_name?: string;
+  official_name?: string | null;
+  mask?: string | null;
   type: string;
   subtype?: string | null;
+  days_available?: number;
+  ownership_type?: string | null;
   balances: {
     available?: number | null;
     current?: number | null;
@@ -47,108 +63,84 @@ export interface BaseReportAccount {
   transactions?: BaseReportTransaction[];
 }
 
-export interface BaseReportTransaction {
-  transaction_id: string;
-  date: string;
-  name?: string;
-  description?: string;
-  original_description?: string;
-  amount: number;
-  merchant_name?: string;
-  credit_category?: {
-    primary: string;
-    detailed?: string;
-  };
+export interface CraReportItem<Account> {
+  institution_id: string;
+  institution_name: string;
+  item_id: string;
+  date_last_updated?: string;
+  accounts: Account[];
 }
 
-export interface BaseReportData {
-  report?: {
-    date_generated?: string;
-    items?: Array<{
-      accounts?: BaseReportAccount[];
-      transactions?: BaseReportTransaction[];
-    }>;
-  };
+export interface CraProductError {
+  error_type?: string;
+  error_code: string;
+  error_message?: string;
+}
+
+// Fields every entry in /cra/report/get's report.products array has.
+interface CraProduct<Name extends string> {
+  product: Name;
+  version: string;
+  errors?: CraProductError[];
+  metadata?: {
+    generated_time?: string;
+    days_requested?: number;
+  } | null;
+}
+
+export type BaseReportData = CraProduct<"cra_base_report"> & {
+  items?: CraReportItem<BaseReportAccount>[];
+};
+
+export interface IncomeAmounts {
+  gross_income?: number | null;
+  net_income?: number | null;
+}
+
+export interface IncomeMetrics {
+  current?: { monthly?: IncomeAmounts; annual?: IncomeAmounts };
+  projected?: { monthly?: IncomeAmounts; annual?: IncomeAmounts };
+  iso_currency_code?: string | null;
 }
 
 export interface IncomeStream {
   income_stream_id: string;
-  name: string;
-  status: string;
-  pay_frequency?: string;
-  projected_monthly_income?: number;
-  active?: boolean;
+  description: string;
+  start_date?: string;
+  end_date?: string;
+  income_metrics?: IncomeMetrics;
+  insights?: {
+    income_category?: { primary: string; secondary?: string | null } | null;
+    income_provider?: { name?: string | null } | null;
+    pay_frequency?: string | null;
+    status?: string | null;
+  };
+  transactions?: unknown[];
 }
 
-export interface IncomeInsightsData {
-  report?: {
-    items?: Array<{
-      bank_income_summary?: {
-        total_amount?: number;
-        total_transactions?: number;
-        income_sources_count?: number;
-        income_categories_count?: number;
-        start_date?: string;
-        end_date?: string;
-        historical_average_monthly_income?: number;
-        projected_monthly_income?: number;
-      };
-      bank_income_sources?: Array<{
-        income_source_id: string;
-        income_description: string;
-        income_category: string;
-        start_date?: string;
-        end_date?: string;
-        pay_frequency?: string;
-        projected_monthly_income?: number;
-        historical_average_monthly_income?: number;
-        historical_average_monthly_gross_income?: number;
-        normalized_pay_frequency?: string;
-        employer?: {
-          name?: string;
-        };
-        bank_income_streams?: IncomeStream[];
-      }>;
-    }>;
+export type IncomeInsightsData = CraProduct<"cra_income_insights"> & {
+  attributes?: {
+    income_streams?: IncomeStream[];
+    user_summary?: { income_metrics?: IncomeMetrics[] };
   };
-}
+};
 
-export interface NetworkInsightsData {
-  report?: {
-    report_id?: string;
-    generated_time?: string;
-    network_attributes?: Record<string, unknown>;
-    items?: Array<{
-      institution_id?: string;
-      institution_name?: string;
-      item_id?: string;
-    }>;
-  };
-}
+export type NetworkInsightsData = CraProduct<"cra_network_insights"> & {
+  attributes?: Record<string, unknown>;
+};
 
-export interface CashflowInsightsData {
-  report?: {
-    report_id?: string;
-    generated_time?: string;
-    plaid_check_score?: {
-      score?: number | null;
-      reason_codes?: string[];
-    } | null;
-    attributes?: Record<string, unknown>;
-  };
-}
+export type CashflowInsightsData = CraProduct<"cra_cashflow_insights"> & {
+  attributes?: Record<string, unknown>;
+};
 
-export interface LendScoreData {
-  report?: {
-    report_id?: string;
-    generated_time?: string;
-    lend_score?: {
-      score?: number | null;
-      reason_codes?: string[];
-      error_reason?: string | null;
-    } | null;
-  };
-}
+export type LendScoreData = CraProduct<"cra_lend_score"> & {
+  scores?: Array<{
+    variant: string;
+    score: number | null;
+    reason_codes?: string[];
+    error_code?: string | null;
+  }>;
+};
 
 export interface VoaAmountField {
   amount: number;
@@ -156,72 +148,51 @@ export interface VoaAmountField {
   unofficial_currency_code?: string | null;
 }
 
-export interface VoaAccount {
-  account_id: string;
-  name: string;
-  official_name?: string | null;
-  mask?: string | null;
-  type: string;
-  subtype?: string | null;
-  days_available: number;
-  ownership_type?: string | null;
-  balances: {
-    available?: number | null;
-    current?: number | null;
-    limit?: number | null;
-    iso_currency_code?: string | null;
-  };
-  transactions_insights: {
-    all_transactions: BaseReportTransaction[];
-    start_date?: string | null;
-    end_date?: string | null;
-  };
-  owners?: BaseReportOwner[];
-}
-
 export interface EmploymentRefreshTransaction {
-  account_id: string;
+  transaction_id: string;
   original_description: string;
   date: string;
   pending: boolean;
 }
 
-export interface HomeLendingData {
-  report?: {
-    report_id?: string;
-    client_report_id?: string | null;
-    employment_refresh?: {
-      generated_time: string;
-      days_requested: number;
-      items: Array<{
-        institution_name: string;
-        institution_id: string;
-        item_id: string;
-        last_update_time: string;
-        accounts: Array<{
-          account_id: string;
-          name: string;
-          official_name?: string | null;
-          type: string;
-          subtype?: string | null;
-          transactions: EmploymentRefreshTransaction[];
-        }>;
-      }>;
-    } | null;
-    voa?: {
-      generated_time: string;
-      days_requested: number;
-      items: Array<{
-        institution_name: string;
-        institution_id: string;
-        item_id: string;
-        last_update_time: string;
-        accounts: VoaAccount[];
-      }>;
-      attributes: {
-        total_inflow_amount?: VoaAmountField | null;
-        total_outflow_amount?: VoaAmountField | null;
-      };
-    } | null;
+// cra_home_lending_voa returns a VOA or an Employment Refresh, depending on the
+// report_format the report was created with.
+export type HomeLendingVoaData<Account = BaseReportAccount> = CraProduct<"cra_home_lending_voa"> & {
+  gse_reference_id?: string | null;
+  items?: CraReportItem<Account>[];
+  attributes?: {
+    total_inflow_amount?: VoaAmountField | null;
+    total_outflow_amount?: VoaAmountField | null;
   };
+  metadata?: {
+    generated_time?: string;
+    days_requested?: number;
+    report_format?: "VOA" | "EMPLOYMENT_REFRESH";
+  } | null;
+};
+
+export type EmploymentRefreshAccount = Omit<BaseReportAccount, "transactions" | "balances"> & {
+  transactions: EmploymentRefreshTransaction[];
+};
+
+export interface HomeLendingData {
+  voa: HomeLendingVoaData | null;
+  employmentRefresh: HomeLendingVoaData<EmploymentRefreshAccount> | null;
+}
+
+export type CraReportProduct =
+  | BaseReportData
+  | IncomeInsightsData
+  | NetworkInsightsData
+  | CashflowInsightsData
+  | LendScoreData
+  | HomeLendingVoaData;
+
+export interface CraReportResponse {
+  report: {
+    report_id: string;
+    client_report_id?: string | null;
+    products: CraReportProduct[];
+  };
+  warnings?: Array<{ warning_code: string; warning_type?: string }>;
 }

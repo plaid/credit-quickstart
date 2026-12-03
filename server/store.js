@@ -1,3 +1,4 @@
+import { DEFAULT_BETA_PRODUCTS } from "./cra.js";
 import fs from "fs/promises";
 
 const USER_DATA_FILE = "user_data.json";
@@ -5,11 +6,14 @@ const USER_DATA_FILE = "user_data.json";
 const DEFAULT_RECORD = {
   clientUserId: null,
   plaidUserId: null,
+  linkToken: null,
+  reportId: null,
   reportReady: false,
+  employmentRefreshReportId: null,
+  legacyReportKey: null,
   homeLending: false,
   gseSharing: false,
-  employmentRefreshRun: false,
-  enabledProducts: ["network_insights", "cashflow_insights", "lend_score"],
+  enabledProducts: DEFAULT_BETA_PRODUCTS,
 };
 
 let userRecord = { ...DEFAULT_RECORD };

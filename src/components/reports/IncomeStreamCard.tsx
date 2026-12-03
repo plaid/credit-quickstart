@@ -4,26 +4,28 @@ interface IncomeStreamCardProps {
   description: string;
   category: string;
   payFrequency?: string;
+  status?: string;
   projectedMonthlyIncome?: number;
-  historicalAverageMonthlyIncome?: number;
-  employerName?: string;
+  currentMonthlyIncome?: number;
+  providerName?: string;
 }
 
 const IncomeStreamCard: React.FC<IncomeStreamCardProps> = ({
   description,
   category,
   payFrequency,
+  status,
   projectedMonthlyIncome,
-  historicalAverageMonthlyIncome,
-  employerName,
+  currentMonthlyIncome,
+  providerName,
 }) => {
   return (
     <div className="border border-gray-200 rounded-lg p-4 bg-gray-50">
       <div className="flex justify-between items-start">
         <div className="flex-1 min-w-0 mr-4">
           <p className="font-medium text-gray-800 truncate">{description}</p>
-          {employerName && (
-            <p className="text-xs text-gray-500">{employerName}</p>
+          {providerName && (
+            <p className="text-xs text-gray-500">{providerName}</p>
           )}
           <div className="flex items-center gap-3 mt-1">
             {category.toUpperCase() !== "UNKNOWN" && (
@@ -36,6 +38,11 @@ const IncomeStreamCard: React.FC<IncomeStreamCardProps> = ({
                 {formatCategory(payFrequency)}
               </span>
             )}
+            {status && status.toUpperCase() !== "UNKNOWN" && (
+              <span className="text-xs text-gray-400">
+                {formatCategory(status)}
+              </span>
+            )}
           </div>
         </div>
         <div className="text-right shrink-0">
@@ -44,12 +51,12 @@ const IncomeStreamCard: React.FC<IncomeStreamCardProps> = ({
               <p className="font-semibold text-gray-800">
                 {showAsCurrency(projectedMonthlyIncome)}
               </p>
-              <p className="text-xs text-gray-500">projected/mo</p>
+              <p className="text-xs text-gray-500">projected gross/mo</p>
             </div>
           )}
-          {historicalAverageMonthlyIncome != null && (
+          {currentMonthlyIncome != null && (
             <p className="text-xs text-gray-500 mt-1">
-              avg {showAsCurrency(historicalAverageMonthlyIncome)}/mo
+              current {showAsCurrency(currentMonthlyIncome)}/mo
             </p>
           )}
         </div>

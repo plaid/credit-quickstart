@@ -2,16 +2,19 @@ import { useAppContext } from "../../context/AppContext";
 import { showAsCurrency } from "../../lib/utils";
 import TransactionTable from "./TransactionTable";
 import { BaseReportTransaction } from "../../lib/types";
+import ProductErrors from "./ProductErrors";
 
 const BaseReportView: React.FC = () => {
   const { baseReport } = useAppContext();
 
-  if (!baseReport?.report?.items?.length) {
+  if (baseReport?.errors?.length) {
+    return <ProductErrors product={baseReport} />;
+  }
+  if (!baseReport?.items?.length) {
     return <p className="text-gray-500 text-sm py-4">No base report data available.</p>;
   }
 
-  const item = baseReport.report.items[0];
-  const accounts = item.accounts ?? [];
+  const accounts = baseReport.items.flatMap((item) => item.accounts ?? []);
   const transactions: BaseReportTransaction[] = accounts.flatMap(
     (account) => account.transactions ?? []
   );

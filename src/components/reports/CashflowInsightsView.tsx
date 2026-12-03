@@ -1,5 +1,6 @@
 import { CashflowInsightsData } from "../../lib/types";
 import { formatAttributeValue } from "../../lib/utils";
+import ProductErrors from "./ProductErrors";
 
 interface CashflowInsightsViewProps {
   data: CashflowInsightsData | null;
@@ -15,17 +16,15 @@ const CashflowInsightsView: React.FC<CashflowInsightsViewProps> = ({ data }) => 
     );
   }
 
-  const report = data.report;
-  const attributes = report?.attributes as Record<string, unknown> | undefined;
-  const attributeEntries = attributes ? Object.entries(attributes) : [];
-
-  const plaidCheckScore = report?.plaid_check_score;
+  const generatedTime = data.metadata?.generated_time;
+  const attributeEntries = data.attributes ? Object.entries(data.attributes) : [];
 
   return (
     <div className="space-y-6">
-      {report?.generated_time && (
+      <ProductErrors product={data} />
+      {generatedTime && (
         <p className="text-xs text-gray-400">
-          Generated: <span className="font-medium text-gray-600">{new Date(report.generated_time).toLocaleString()}</span>
+          Generated: <span className="font-medium text-gray-600">{new Date(generatedTime).toLocaleString()}</span>
         </p>
       )}
 
@@ -37,32 +36,6 @@ const CashflowInsightsView: React.FC<CashflowInsightsViewProps> = ({ data }) => 
           Plaid LendScore.
         </p>
       </div>
-
-      {plaidCheckScore && (
-        <div className="bg-white border border-gray-200 rounded-lg p-4">
-          <h3 className="text-sm font-semibold text-gray-700 mb-3">Plaid Check Score</h3>
-          {plaidCheckScore.score != null ? (
-            <div className="flex items-center gap-3">
-              <div className="text-3xl font-bold text-mint-600">{plaidCheckScore.score}</div>
-              <div className="text-xs text-gray-500">out of 99</div>
-            </div>
-          ) : (
-            <p className="text-sm text-gray-400 italic">Score unavailable</p>
-          )}
-          {plaidCheckScore.reason_codes && plaidCheckScore.reason_codes.length > 0 && (
-            <div className="mt-3">
-              <p className="text-xs font-medium text-gray-600 mb-1">Reason codes:</p>
-              <div className="flex flex-wrap gap-1">
-                {plaidCheckScore.reason_codes.map((code) => (
-                  <span key={code} className="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded font-mono">
-                    {code}
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
 
       {attributeEntries.length > 0 && (
         <div>
@@ -78,7 +51,7 @@ const CashflowInsightsView: React.FC<CashflowInsightsViewProps> = ({ data }) => 
         </div>
       )}
 
-      {!plaidCheckScore && attributeEntries.length === 0 && (
+      {attributeEntries.length === 0 && (
         <p className="text-sm text-gray-400 text-center py-6">No cashflow attribute data returned.</p>
       )}
     </div>

@@ -8,7 +8,8 @@ import ApplicantForm from "../components/steps/ApplicantForm";
 import LinkConnect from "../components/steps/LinkConnect";
 import ReportPending from "../components/steps/ReportPending";
 import ReportDashboard from "../components/steps/ReportDashboard";
-import { ApplicantFormData } from "../lib/types";
+import { ApplicantFormData, CraReportResponse, HomeLendingData } from "../lib/types";
+import { describeProductErrors, describeWarnings, findProduct } from "../lib/report";
 import { useState, useEffect } from "react";
 
 const Home: React.FC = () => {
@@ -39,7 +40,7 @@ const Home: React.FC = () => {
     const restoreState = async () => {
       const [webhookData, status] = await Promise.all([
         callMyServer<{ webhookUrl: string }>("/server/tokens/webhook_url"),
-        callMyServer<{ hasUser: boolean; plaidUserId: string | null; reportReady: boolean; homeLending: boolean; gseSharing: boolean; enabledProducts: string[] }>("/server/users/status"),
+        callMyServer<{ hasUser: boolean; plaidUserId: string | null; reportReady: boolean; homeLending: boolean; gseSharing: boolean; hasEmploymentRefresh: boolean; enabledProducts: string[] }>("/server/users/status"),
       ]);
 
       if (webhookData?.webhookUrl) setWebhookUrl(webhookData.webhookUrl);
@@ -49,30 +50,25 @@ const Home: React.FC = () => {
         if (status.homeLending) setIsHomeLending(true);
         if (status.gseSharing) setIsGseSharing(true);
         if (status.enabledProducts) setEnabledProducts(status.enabledProducts);
-        const betaErrors: string[] = [];
-        const logBetaError = (msg: string) => betaErrors.push(msg);
-
-        const eps = status.enabledProducts ?? ["network_insights", "cashflow_insights", "lend_score"];
-        const [baseReport, incomeInsights, networkInsights, cashflowInsights, lendScore] =
-          await Promise.all([
-            callMyServer("/server/reports/base_report"),
-            callMyServer("/server/reports/income_insights"),
-            eps.includes("network_insights") ? callMyServer("/server/reports/network_insights", false, null, logBetaError) : null,
-            eps.includes("cashflow_insights") ? callMyServer("/server/reports/cashflow_insights", false, null, logBetaError) : null,
-            eps.includes("lend_score") ? callMyServer("/server/reports/lend_score", false, null, logBetaError) : null,
-          ]);
-        if (baseReport && incomeInsights) {
-          setBaseReport(baseReport);
-          setIncomeInsights(incomeInsights);
-          if (networkInsights) setNetworkInsights(networkInsights);
-          if (cashflowInsights) setCashflowInsights(cashflowInsights);
-          if (lendScore) setLendScore(lendScore);
+        const response = await callMyServer<CraReportResponse>("/server/reports/report");
+        if (response) {
+          setBaseReport(findProduct(response, "cra_base_report"));
+          setIncomeInsights(findProduct(response, "cra_income_insights"));
+          setNetworkInsights(findProduct(response, "cra_network_insights"));
+          setCashflowInsights(findProduct(response, "cra_cashflow_insights"));
+          setLendScore(findProduct(response, "cra_lend_score"));
           if (status.homeLending) {
-            const homeLendingData = await callMyServer("/server/reports/home_lending", false, null, logBetaError);
-            if (homeLendingData) setHomeLendingData(homeLendingData);
+            const employmentRefresh = status.hasEmploymentRefresh
+              ? await callMyServer<CraReportResponse>("/server/reports/employment_refresh")
+              : null;
+            setHomeLendingData({
+              voa: findProduct(response, "cra_home_lending_voa"),
+              employmentRefresh: findProduct(employmentRefresh, "cra_home_lending_voa") as HomeLendingData["employmentRefresh"],
+            });
           }
-          if (betaErrors.length > 0) {
-            setDebugInfo(`Report restored.\n\nWarnings:\n${betaErrors.join("\n")}`);
+          const problems = [...describeWarnings(response), ...describeProductErrors(response)];
+          if (problems.length > 0) {
+            setDebugInfo(`Report restored.\n\nWarnings:\n${problems.join("\n")}`);
           }
           setFlowState(FlowState.REPORT_READY);
         } else {

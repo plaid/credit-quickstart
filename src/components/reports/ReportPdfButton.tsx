@@ -11,7 +11,7 @@ const ReportPdfButton: React.FC = () => {
       const response = await fetch("/server/reports/pdf");
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));
-        setError(data.error || "Failed to download report.");
+        setError(data.error_message ?? data.error ?? "Failed to download report.");
         return;
       }
       const blob = await response.blob();
@@ -38,7 +38,7 @@ const ReportPdfButton: React.FC = () => {
         disabled={isDownloading}
         className="text-sm text-gray-500 hover:text-gray-700 underline disabled:opacity-50"
       >
-        {isDownloading ? "Downloading..." : "Download PDF"}
+        {isDownloading ? "Preparing PDF..." : "Download PDF"}
       </button>
       {error && <p className="text-xs text-red-500">{error}</p>}
     </div>
