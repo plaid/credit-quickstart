@@ -85,43 +85,56 @@ const LEGACY_REPORT_TIMEOUT_MS = 60_000;
 const LEGACY_NOT_READY_CODES = ["PRODUCT_NOT_READY", "CONSUMER_REPORT_NOT_FOUND"];
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// Returns the report_id of the user's latest legacy report, or null if none is ready.
+const latestLegacyReportId = async (userId) => {
+  try {
+    const response = await plaidClient.craCheckReportBaseReportGet({ user_id: userId });
+    return response.data.report.report_id;
+  } catch (error) {
+    if (LEGACY_NOT_READY_CODES.includes(error.response?.data?.error_code)) return null;
+    throw error;
+  }
+};
+
 const prepareLegacyReport = async (record) => {
   const reportKey = `${record.reportId}:${record.employmentRefreshReportId ?? ""}`;
   if (record.legacyReportKey === reportKey) return true;
 
-  const requestedAt = Date.now();
-  await plaidClient.craCheckReportCreate({
-    user_id: record.plaidUserId,
-    // Required here. Without WEBHOOK_URL this app polls instead, so the
-    // placeholder uses the reserved .invalid domain and is never delivered.
-    webhook: process.env.WEBHOOK_URL || "https://webhook.invalid/server/receive_webhook",
-    days_requested: DAYS_REQUESTED,
-    consumer_report_permissible_purpose: REPORT_SETTINGS.consumer_report_permissible_purpose,
-    products: ["cra_base_report"],
-    ...(record.homeLending && {
-      base_report: {
-        gse_options: { report_types: ["VOA", "EMPLOYMENT_REFRESH"] },
-        home_lending_report_options: {
-          reports_requested: ["VOA", "EMPLOYMENT_REFRESH"],
-          employment_refresh_options: { days_requested: 60 },
+  // After a timeout, a retry keeps waiting for the report already requested.
+  let pending = record.pendingLegacyReport;
+  if (pending?.reportKey !== reportKey) {
+    pending = { reportKey, previousReportId: await latestLegacyReportId(record.plaidUserId) };
+    await plaidClient.craCheckReportCreate({
+      user_id: record.plaidUserId,
+      // Required here. Without WEBHOOK_URL this app polls instead, so the
+      // placeholder uses the reserved .invalid domain and is never delivered.
+      webhook: process.env.WEBHOOK_URL || "https://webhook.invalid/server/receive_webhook",
+      days_requested: DAYS_REQUESTED,
+      consumer_report_permissible_purpose: REPORT_SETTINGS.consumer_report_permissible_purpose,
+      products: ["cra_base_report"],
+      ...(record.homeLending && {
+        base_report: {
+          ...(record.gseSharing && { gse_options: { report_types: ["VOA", "EMPLOYMENT_REFRESH"] } }),
+          home_lending_report_options: {
+            reports_requested: ["VOA", "EMPLOYMENT_REFRESH"],
+            employment_refresh_options: { days_requested: 60 },
+          },
         },
-      },
-    }),
-  });
-  console.log("craCheckReportCreate succeeded — legacy report for PDFs");
+      }),
+    });
+    await updateRecord({ pendingLegacyReport: pending });
+    console.log("craCheckReportCreate succeeded — legacy report for PDFs");
+  }
 
-  // Until the new legacy report is ready, the PDF endpoint keeps returning the
-  // previous one, so wait for a Base Report generated after this request.
-  while (Date.now() - requestedAt < LEGACY_REPORT_TIMEOUT_MS) {
+  // Until the new legacy report is ready, the PDF endpoints keep returning the
+  // previous one.
+  const deadline = Date.now() + LEGACY_REPORT_TIMEOUT_MS;
+  while (Date.now() < deadline) {
     await sleep(2000);
-    try {
-      const response = await plaidClient.craCheckReportBaseReportGet({ user_id: record.plaidUserId });
-      if (Date.parse(response.data.report.date_generated) >= requestedAt - 2000) {
-        await updateRecord({ legacyReportKey: reportKey });
-        return true;
-      }
-    } catch (error) {
-      if (!LEGACY_NOT_READY_CODES.includes(error.response?.data?.error_code)) throw error;
+    const reportId = await latestLegacyReportId(record.plaidUserId);
+    if (reportId && reportId !== pending.previousReportId) {
+      await updateRecord({ legacyReportKey: reportKey, pendingLegacyReport: null });
+      return true;
     }
   }
   return false;

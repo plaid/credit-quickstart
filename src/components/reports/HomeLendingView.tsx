@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { BaseReportAccount, HomeLendingData, VoaAmountField, EmploymentRefreshTransaction } from "../../lib/types";
-import { showAsCurrency, formatDate, formatCategory, callMyServer } from "../../lib/utils";
+import { showAsCurrency, formatDate, formatCategory, callMyServer, downloadPdf } from "../../lib/utils";
 import { useAppContext } from "../../context/AppContext";
 import { FlowState } from "../../lib/constants";
 import TransactionTable from "./TransactionTable";
@@ -17,24 +17,6 @@ const formatVoaAmount = (field: VoaAmountField | null | undefined) => {
   if (field == null) return "—";
   const currency = field.iso_currency_code ?? "USD";
   return Math.abs(field.amount).toLocaleString("en-US", { style: "currency", currency });
-};
-
-const downloadPdf = async (endpoint: string, filename: string): Promise<string | null> => {
-  const response = await fetch(endpoint);
-  if (!response.ok) {
-    const data = await response.json().catch(() => ({}));
-    return data.error_message ?? data.error ?? "Failed to download PDF.";
-  }
-  const blob = await response.blob();
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  setTimeout(() => URL.revokeObjectURL(url), 5000);
-  return null;
 };
 
 const AccountCard: React.FC<{ account: BaseReportAccount }> = ({ account }) => {

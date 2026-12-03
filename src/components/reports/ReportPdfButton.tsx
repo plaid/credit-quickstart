@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { downloadPdf } from "../../lib/utils";
 
 const ReportPdfButton: React.FC = () => {
   const [isDownloading, setIsDownloading] = useState(false);
@@ -8,21 +9,7 @@ const ReportPdfButton: React.FC = () => {
     setIsDownloading(true);
     setError(null);
     try {
-      const response = await fetch("/server/reports/pdf");
-      if (!response.ok) {
-        const data = await response.json().catch(() => ({}));
-        setError(data.error_message ?? data.error ?? "Failed to download report.");
-        return;
-      }
-      const blob = await response.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "consumer_report.pdf";
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      setError(await downloadPdf("/server/reports/pdf", "consumer_report.pdf"));
     } catch (err) {
       setError("An unexpected error occurred.");
       console.error("Error downloading PDF:", err);

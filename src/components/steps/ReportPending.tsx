@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { useAppContext } from "../../context/AppContext";
 import { callMyServer } from "../../lib/utils";
 import { FlowState } from "../../lib/constants";
-import { describeProductErrors, describeWarnings, findProduct } from "../../lib/report";
-import { CraReportResponse, HomeLendingData } from "../../lib/types";
+import { applyReport, describeProductErrors, employmentRefreshFrom } from "../../lib/report";
+import { CraReportResponse } from "../../lib/types";
 
 const POLL_INTERVAL_MS = 5000;
 
@@ -68,7 +68,7 @@ const ReportPending: React.FC<ReportPendingProps> = ({ isRefresh = false, isEmpl
       if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
       setHomeLendingData({
         voa: homeLendingDataRef.current?.voa ?? null,
-        employmentRefresh: findProduct(response, "cra_home_lending_voa") as HomeLendingData["employmentRefresh"],
+        employmentRefresh: employmentRefreshFrom(response),
       });
       const problems = describeProductErrors(response);
       setDebugInfo(problems.length ? `Employment verification finished with errors:\n${problems.join("\n")}` : "Employment verification complete.");
@@ -83,15 +83,11 @@ const ReportPending: React.FC<ReportPendingProps> = ({ isRefresh = false, isEmpl
       return false;
     }
     if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
-    setBaseReport(findProduct(response, "cra_base_report"));
-    setIncomeInsights(findProduct(response, "cra_income_insights"));
-    setNetworkInsights(findProduct(response, "cra_network_insights"));
-    setCashflowInsights(findProduct(response, "cra_cashflow_insights"));
-    setLendScore(findProduct(response, "cra_lend_score"));
-    if (isHomeLending) {
-      setHomeLendingData({ voa: findProduct(response, "cra_home_lending_voa"), employmentRefresh: null });
-    }
-    const problems = [...describeWarnings(response), ...describeProductErrors(response)];
+    const problems = applyReport(
+      response,
+      { setBaseReport, setIncomeInsights, setNetworkInsights, setCashflowInsights, setLendScore, setHomeLendingData },
+      { enabled: isHomeLending }
+    );
     setDebugInfo(problems.length ? `Report loaded.\n\nWarnings:\n${problems.join("\n")}` : "Report loaded successfully.");
     setFlowState(FlowState.REPORT_READY);
     return true;

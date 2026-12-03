@@ -8,8 +8,8 @@ const ProductErrors: React.FC<{ product: { errors?: CraProductError[] } }> = ({ 
   return (
     <div className="bg-yellow-50 border border-yellow-200 rounded p-3 space-y-1">
       <p className="text-sm text-yellow-800 font-medium">This product didn't generate</p>
-      {product.errors.map((error) => (
-        <p key={error.error_code} className="text-xs text-yellow-700">
+      {product.errors.map((error, i) => (
+        <p key={i} className="text-xs text-yellow-700">
           <span className="font-mono">{error.error_code}</span>
           {error.error_message && <> — {error.error_message}</>}
         </p>

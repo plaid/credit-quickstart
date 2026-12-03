@@ -24,15 +24,25 @@ app.post("/server/receive_webhook", async (req, res, next) => {
     if (webhookType === "CRA_REPORT" && webhookCode === "CRA_REPORT_READY") {
       // Sent once per report, whether all, some, or none of its products
       // succeeded. Failed products return their errors from /cra/report/get.
-      const { report_id: reportId, successful_products, failed_products } = req.body;
+      const { report_id: reportId, user_id: userId, successful_products, failed_products } = req.body;
       console.log(
         `CRA report ${reportId} is ready. Succeeded: [${successful_products.map((p) => p.product).join(", ")}]` +
           ` Failed: [${failed_products.map((p) => p.product).join(", ")}]`
       );
       // The main server writes the store, so reload it before reading.
       await loadStore();
-      if (reportId !== getRecord().employmentRefreshReportId) {
+      const record = getRecord();
+      if (userId !== record.plaidUserId) {
+        console.log("Webhook is for a previous user; ignoring.");
+        res.json({ status: "received" });
+        return;
+      }
+      // /cra/report/create returns its report_id, so only the report generated
+      // after Link needs its report_id from the webhook.
+      if (!record.reportId && reportId) {
         await updateRecord({ reportId, reportReady: true });
+      } else if (reportId === record.reportId) {
+        await updateRecord({ reportReady: true });
       }
       const mainServerPort = process.env.APP_PORT || 3001;
       await fetch(`http://localhost:${mainServerPort}/internal/report-ready`, { method: "POST" });

@@ -11,6 +11,7 @@ const DEFAULT_RECORD = {
   reportReady: false,
   employmentRefreshReportId: null,
   legacyReportKey: null,
+  pendingLegacyReport: null,
   homeLending: false,
   gseSharing: false,
   enabledProducts: DEFAULT_BETA_PRODUCTS,

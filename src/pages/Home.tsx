@@ -8,8 +8,8 @@ import ApplicantForm from "../components/steps/ApplicantForm";
 import LinkConnect from "../components/steps/LinkConnect";
 import ReportPending from "../components/steps/ReportPending";
 import ReportDashboard from "../components/steps/ReportDashboard";
-import { ApplicantFormData, CraReportResponse, HomeLendingData } from "../lib/types";
-import { describeProductErrors, describeWarnings, findProduct } from "../lib/report";
+import { ApplicantFormData, CraReportResponse } from "../lib/types";
+import { applyReport } from "../lib/report";
 import { useState, useEffect } from "react";
 
 const Home: React.FC = () => {
@@ -52,21 +52,14 @@ const Home: React.FC = () => {
         if (status.enabledProducts) setEnabledProducts(status.enabledProducts);
         const response = await callMyServer<CraReportResponse>("/server/reports/report");
         if (response) {
-          setBaseReport(findProduct(response, "cra_base_report"));
-          setIncomeInsights(findProduct(response, "cra_income_insights"));
-          setNetworkInsights(findProduct(response, "cra_network_insights"));
-          setCashflowInsights(findProduct(response, "cra_cashflow_insights"));
-          setLendScore(findProduct(response, "cra_lend_score"));
-          if (status.homeLending) {
-            const employmentRefresh = status.hasEmploymentRefresh
-              ? await callMyServer<CraReportResponse>("/server/reports/employment_refresh")
-              : null;
-            setHomeLendingData({
-              voa: findProduct(response, "cra_home_lending_voa"),
-              employmentRefresh: findProduct(employmentRefresh, "cra_home_lending_voa") as HomeLendingData["employmentRefresh"],
-            });
-          }
-          const problems = [...describeWarnings(response), ...describeProductErrors(response)];
+          const employmentRefresh = status.homeLending && status.hasEmploymentRefresh
+            ? await callMyServer<CraReportResponse>("/server/reports/employment_refresh")
+            : null;
+          const problems = applyReport(
+            response,
+            { setBaseReport, setIncomeInsights, setNetworkInsights, setCashflowInsights, setLendScore, setHomeLendingData },
+            { enabled: status.homeLending, employmentRefresh }
+          );
           if (problems.length > 0) {
             setDebugInfo(`Report restored.\n\nWarnings:\n${problems.join("\n")}`);
           }
