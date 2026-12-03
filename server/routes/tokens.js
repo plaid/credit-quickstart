@@ -36,6 +36,8 @@ router.post("/create_link_token", async (req, res, next) => {
       country_codes: ["US"],
       language: "en",
       consumer_report_permissible_purpose: REPORT_SETTINGS.consumer_report_permissible_purpose,
+      // There's no GSE option here: every cra_home_lending_voa report includes a
+      // gse_reference_id, and the GSE sharing token is created on request.
       cra_report_parameter: {
         scope: REPORT_SETTINGS.scope,
         decision_stage: REPORT_SETTINGS.decision_stage,

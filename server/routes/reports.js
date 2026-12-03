@@ -149,14 +149,19 @@ const prepareLegacyReport = async (record, reportKey) => {
   return false;
 };
 
-// Concurrent PDF requests for the same report share one legacy report.
+// Concurrent PDF requests for the same report share one legacy report, and
+// legacy reports are prepared one at a time: a report still generating when
+// another is requested would otherwise be taken for the newer one.
 const legacyReportsInFlight = new Map();
+let legacyReportQueue = Promise.resolve();
 const prepareLegacyReportOnce = (record) => {
   const reportKey = legacyReportKeyFor(record);
   if (!legacyReportsInFlight.has(reportKey)) {
+    const prepared = legacyReportQueue.then(() => prepareLegacyReport(getRecord(), reportKey));
+    legacyReportQueue = prepared.catch(() => {});
     legacyReportsInFlight.set(
       reportKey,
-      prepareLegacyReport(record, reportKey).finally(() => legacyReportsInFlight.delete(reportKey))
+      prepared.finally(() => legacyReportsInFlight.delete(reportKey))
     );
   }
   return legacyReportsInFlight.get(reportKey);

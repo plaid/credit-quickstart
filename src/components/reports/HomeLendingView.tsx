@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { BaseReportAccount, HomeLendingData, VoaAmountField, EmploymentRefreshTransaction } from "../../lib/types";
-import { showAsCurrency, formatDate, formatCategory, callMyServer, downloadPdf } from "../../lib/utils";
+import { showAsCurrency, formatDate, formatCategory, callMyServer } from "../../lib/utils";
+import { usePdfDownload } from "../../lib/usePdfDownload";
 import { useAppContext } from "../../context/AppContext";
 import { FlowState } from "../../lib/constants";
 import TransactionTable from "./TransactionTable";
@@ -120,8 +121,10 @@ const EmploymentRefreshSection: React.FC<{
   const { setFlowState } = useAppContext();
   const [showTxns, setShowTxns] = useState<Record<string, boolean>>({});
   const [refreshing, setRefreshing] = useState(false);
-  const [downloading, setDownloading] = useState(false);
-  const [pdfError, setPdfError] = useState<string | null>(null);
+  const { download: handleDownloadPdf, downloading, error: pdfError } = usePdfDownload(
+    "/server/reports/home_lending_employment_pdf",
+    "employment_refresh_report.pdf"
+  );
 
   const handleRefresh = async () => {
     setRefreshing(true);
@@ -129,18 +132,6 @@ const EmploymentRefreshSection: React.FC<{
     setRefreshing(false);
     if (result) {
       setFlowState(FlowState.EMPLOYMENT_REFRESH_PENDING);
-    }
-  };
-
-  const handleDownloadPdf = async () => {
-    setPdfError(null);
-    setDownloading(true);
-    try {
-      setPdfError(await downloadPdf("/server/reports/home_lending_employment_pdf", "employment_refresh_report.pdf"));
-    } catch {
-      setPdfError("Failed to download PDF.");
-    } finally {
-      setDownloading(false);
     }
   };
 
@@ -333,20 +324,10 @@ const SharingTokenSection: React.FC = () => {
 
 const HomeLendingView: React.FC<HomeLendingViewProps> = ({ data }) => {
   const { isGseSharing } = useAppContext();
-  const [downloading, setDownloading] = useState(false);
-  const [pdfError, setPdfError] = useState<string | null>(null);
-
-  const handleDownloadPdf = async () => {
-    setPdfError(null);
-    setDownloading(true);
-    try {
-      setPdfError(await downloadPdf("/server/reports/home_lending_pdf", "voa_report.pdf"));
-    } catch {
-      setPdfError("Failed to download PDF.");
-    } finally {
-      setDownloading(false);
-    }
-  };
+  const { download: handleDownloadPdf, downloading, error: pdfError } = usePdfDownload(
+    "/server/reports/home_lending_pdf",
+    "voa_report.pdf"
+  );
 
   if (!data) {
     return (

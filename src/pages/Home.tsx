@@ -51,9 +51,14 @@ const Home: React.FC = () => {
         if (status.gseSharing) setIsGseSharing(true);
         if (status.enabledProducts) setEnabledProducts(status.enabledProducts);
         const loadEmploymentRefresh = status.homeLending && status.hasEmploymentRefresh;
+        let employmentRefreshError = "";
         const [response, employmentRefresh] = await Promise.all([
           callMyServer<CraReportResponse>("/server/reports/report"),
-          loadEmploymentRefresh ? callMyServer<CraReportResponse>("/server/reports/employment_refresh") : null,
+          loadEmploymentRefresh
+            ? callMyServer<CraReportResponse>("/server/reports/employment_refresh", false, null, (msg) => {
+                employmentRefreshError = msg;
+              })
+            : null,
         ]);
         if (response) {
           const problems = applyReport(
@@ -61,12 +66,15 @@ const Home: React.FC = () => {
             { setBaseReport, setIncomeInsights, setNetworkInsights, setCashflowInsights, setLendScore, setHomeLendingData },
             { enabled: status.homeLending, employmentRefresh: employmentRefreshFrom(employmentRefresh) }
           );
+          if (employmentRefreshError) problems.push(employmentRefreshError);
           if (problems.length > 0) {
             setDebugInfo(`Report restored.\n\nWarnings:\n${problems.join("\n")}`);
           }
           // An Employment Refresh that's still generating resumes waiting for it.
           setFlowState(
-            loadEmploymentRefresh && !employmentRefresh ? FlowState.EMPLOYMENT_REFRESH_PENDING : FlowState.REPORT_READY
+            employmentRefreshError.includes("REPORT_NOT_READY")
+              ? FlowState.EMPLOYMENT_REFRESH_PENDING
+              : FlowState.REPORT_READY
           );
         } else {
           setFlowState(FlowState.REPORT_PENDING);

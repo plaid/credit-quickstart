@@ -1,31 +1,16 @@
-import { useState } from "react";
-import { downloadPdf } from "../../lib/utils";
+import { usePdfDownload } from "../../lib/usePdfDownload";
 
 const ReportPdfButton: React.FC = () => {
-  const [isDownloading, setIsDownloading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const handleDownload = async () => {
-    setIsDownloading(true);
-    setError(null);
-    try {
-      setError(await downloadPdf("/server/reports/pdf", "consumer_report.pdf"));
-    } catch (err) {
-      setError("An unexpected error occurred.");
-      console.error("Error downloading PDF:", err);
-    } finally {
-      setIsDownloading(false);
-    }
-  };
+  const { download, downloading, error } = usePdfDownload("/server/reports/pdf", "consumer_report.pdf");
 
   return (
     <div className="flex flex-col items-end gap-1">
       <button
-        onClick={handleDownload}
-        disabled={isDownloading}
+        onClick={download}
+        disabled={downloading}
         className="text-sm text-gray-500 hover:text-gray-700 underline disabled:opacity-50"
       >
-        {isDownloading ? "Preparing PDF..." : "Download PDF"}
+        {downloading ? "Preparing PDF..." : "Download PDF"}
       </button>
       {error && <p className="text-xs text-red-500">{error}</p>}
     </div>

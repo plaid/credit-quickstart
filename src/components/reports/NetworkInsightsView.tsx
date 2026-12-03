@@ -1,6 +1,7 @@
 import { NetworkInsightsData } from "../../lib/types";
 import { formatAttributeValue } from "../../lib/utils";
 import ProductErrors from "./ProductErrors";
+import { productErrors } from "../../lib/report";
 
 interface NetworkInsightsViewProps {
   data: NetworkInsightsData | null;
@@ -51,7 +52,7 @@ const NetworkInsightsView: React.FC<NetworkInsightsViewProps> = ({ data }) => {
         </div>
       )}
 
-      {attributeEntries.length === 0 && (
+      {attributeEntries.length === 0 && !productErrors(data).length && (
         <p className="text-sm text-gray-400 text-center py-6">No network attribute data returned.</p>
       )}
     </div>
