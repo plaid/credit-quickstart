@@ -6,9 +6,9 @@ A sample loan application demonstrating Plaid's [Check Consumer Report (CRA)](ht
 |---|---|
 | Base Report | GA |
 | Income Insights | GA |
-| Network Insights | Beta |
 | Cashflow Insights | Beta |
 | LendScore | Beta |
+| Network Insights | Beta |
 | Home Lending (VOA) | Early availability |
 
 The app uses the [`/cra/report/create`](https://plaid.com/docs/api/products/check/#crareportcreate) and [`/cra/report/get`](https://plaid.com/docs/api/products/check/#crareportget) endpoints. For the legacy `/cra/check_report/*` endpoints, see the [legacy API reference](https://plaid.com/docs/api/products/check-legacy/).
