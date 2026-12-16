@@ -6,9 +6,9 @@ A sample loan application demonstrating Plaid's [Check Consumer Report (CRA)](ht
 |---|---|
 | Base Report | GA |
 | Income Insights | GA |
-| Network Insights | Beta |
-| Cashflow Insights | Beta |
-| LendScore | Beta |
+| Network Insights | GA |
+| Cash Flow Insights | GA |
+| LendScore | GA |
 | Home Lending (VOA) | Early availability |
 
 The app uses the [`/cra/report/create`](https://plaid.com/docs/api/products/check/#crareportcreate) and [`/cra/report/get`](https://plaid.com/docs/api/products/check/#crareportget) endpoints. For the legacy `/cra/check_report/*` endpoints, see the [legacy API reference](https://plaid.com/docs/api/products/check-legacy/).
@@ -19,9 +19,7 @@ Plaid Check Consumer Report is Plaid's recommended solution for most credit use 
 
 ## Prerequisites
 
-Access to Consumer Report in Sandbox is not granted by default. Existing Plaid customers can [submit a product access request](https://dashboard.plaid.com/support/new/admin/account-administration/request-product-access) or contact their account manager. New customers can [contact Sales](https://plaid.com/contact/).
-
-The beta modules (Network Insights, Cashflow Insights, LendScore) and the Home Lending module (early availability) require separate enablement. Contact your account manager if those tabs show "not available."
+Base Report, Income Insights, Income Complete, Home Lending Insights, and Home Lending VOA are available in Sandbox by default. Network Insights, Cash Flow Insights, and LendScore require separate Sandbox enablement. To request it, existing Plaid customers can [submit a product access request](https://dashboard.plaid.com/support/new/admin/account-administration/request-product-access) or contact their account manager, and new customers can [contact Sales](https://plaid.com/contact/). Contact your account manager if those tabs show "not available."
 
 ## Running the app
 
@@ -69,9 +67,9 @@ Once the report is ready, you'll see tabs for each product:
 
 - **Base Report** — account balances and transaction history
 - **Income Insights** — detected income sources and estimated monthly income
-- **Network Insights** — risk signals from connection history including rent, BNPL, cash advances, and EWA (beta)
-- **Cashflow Insights** — aggregated transaction volatility measures across income and expenditure categories (beta)
-- **LendScore** — 1–99 default risk score with top adverse action reason codes (beta)
+- **Network Insights** — risk signals from connection history including rent, BNPL, cash advances, and EWA
+- **Cash Flow Insights** — aggregated transaction volatility measures across income and expenditure categories
+- **LendScore** — 1–99 default risk score with top adverse action reason codes
 - **Home Lending** — Verification of Assets (VOA) report; only shown when the home lending checkbox was checked during application
 
 Additional actions:

@@ -128,7 +128,7 @@ const ReportDashboard: React.FC = () => {
           )}
           {enabledProducts.includes("cashflow_insights") && (
             <button className={tabClass("cashflow_insights")} onClick={() => setActiveTab("cashflow_insights")}>
-              Cashflow Insights
+              Cash Flow Insights
             </button>
           )}
           {enabledProducts.includes("lend_score") && (

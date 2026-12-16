@@ -11,7 +11,7 @@ const CashflowInsightsView: React.FC<CashflowInsightsViewProps> = ({ data }) => 
   if (!data) {
     return (
       <div className="text-center py-10 text-gray-400">
-        <p className="text-sm">Cashflow Insights data is not available for this report.</p>
+        <p className="text-sm">Cash Flow Insights data is not available for this report.</p>
         <p className="text-xs mt-1">This beta feature may not be enabled for your account.</p>
       </div>
     );
@@ -30,7 +30,7 @@ const CashflowInsightsView: React.FC<CashflowInsightsViewProps> = ({ data }) => 
       )}
 
       <div className="bg-teal-50 border border-teal-100 rounded-lg p-4">
-        <h3 className="text-sm font-semibold text-teal-800 mb-1">About Cashflow Insights</h3>
+        <h3 className="text-sm font-semibold text-teal-800 mb-1">About Cash Flow Insights</h3>
         <p className="text-xs text-teal-700">
           Aggregated transaction data across all permissioned accounts, including measures of
           volatility across income and expenditure categories. Forms the foundation for the

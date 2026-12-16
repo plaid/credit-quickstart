@@ -215,7 +215,7 @@ const ApplicantForm: React.FC<ApplicantFormProps> = ({ onSubmit, isLoading }) =>
             </p>
             {([
               { id: "network_insights", label: "Network Insights" },
-              { id: "cashflow_insights", label: "Cashflow Insights" },
+              { id: "cashflow_insights", label: "Cash Flow Insights" },
               { id: "lend_score", label: "LendScore" },
             ] as const).map(({ id, label }) => (
               <label key={id} className="flex items-center gap-2 cursor-pointer mb-1">
