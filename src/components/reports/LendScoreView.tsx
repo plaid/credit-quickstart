@@ -73,7 +73,7 @@ const LendScoreView: React.FC<LendScoreViewProps> = ({ data }) => {
     return (
       <div className="text-center py-10 text-gray-400">
         <p className="text-sm">LendScore data is not available for this report.</p>
-        <p className="text-xs mt-1">This beta feature may not be enabled for your account.</p>
+        <p className="text-xs mt-1">This feature may not be enabled for your account.</p>
       </div>
     );
   }

@@ -226,7 +226,7 @@ const ApplicantForm: React.FC<ApplicantFormProps> = ({ onSubmit, isLoading }) =>
                   onChange={handleChange}
                   className="h-4 w-4 rounded border-gray-300 text-mint-600 focus:ring-mint-500"
                 />
-                <span className="text-sm text-gray-700">{label} <span className="text-xs text-gray-400">(beta)</span></span>
+                <span className="text-sm text-gray-700">{label}</span>
               </label>
             ))}
           </div>
