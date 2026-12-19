@@ -1,6 +1,7 @@
 import dotenv from "dotenv";
 import express from "express";
 import { exec } from "child_process";
+import { PlaidError } from "plaid";
 import { loadStore } from "./store.js";
 
 dotenv.config();
@@ -52,10 +53,10 @@ app.post("/internal/report-ready", async (req, res) => {
 
 const errorHandler = function (err, req, res, next) {
   const route = `${req.method} ${req.originalUrl}`;
-  if (err.response?.data != null) {
-    const { error_type, error_code, error_message, request_id } = err.response.data;
+  if (err instanceof PlaidError && typeof err.body === "object" && err.body !== null) {
+    const { error_type, error_code, error_message, request_id } = err.body;
     console.error(`Plaid error [${route}]: ${error_type}/${error_code} — ${error_message} (request_id: ${request_id})`);
-    res.status(500).send(err.response.data);
+    res.status(500).send(err.body);
   } else {
     console.error(`Server error [${route}]:`, err.message ?? err);
     res.status(500).send({

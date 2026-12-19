@@ -1,4 +1,5 @@
 import express from "express";
+import { PlaidError } from "plaid";
 import plaidClient from "../plaid.js";
 import { getRecord, updateRecord } from "../store.js";
 import {
@@ -22,8 +23,8 @@ const findLinkReportId = async (record) => {
   if (record.reportId) return record.reportId;
   if (!record.linkToken) return null;
 
-  const response = await plaidClient.linkTokenGet({ link_token: record.linkToken });
-  const reportId = (response.data.link_sessions ?? [])
+  const response = await plaidClient.link.getToken({ link_token: record.linkToken });
+  const reportId = (response.link_sessions ?? [])
     .map((session) => session.results?.cra_report_results?.report_id)
     .find(Boolean);
   if (reportId) await updateRecord({ reportId });
@@ -46,13 +47,13 @@ router.get("/report", async (req, res, next) => {
 
     // One call returns every product on the report. A product that failed to
     // generate comes back with its own errors array instead of failing the call.
-    const response = await plaidClient.craReportGet({
+    const response = await plaidClient.craReport.get({
       user_id: record.plaidUserId,
       report_id: reportId,
       ...REPORT_SETTINGS,
       products: withoutOptions(reportProducts(record)),
     });
-    res.json(response.data);
+    res.json(response);
   } catch (error) {
     next(error);
   }
@@ -66,13 +67,13 @@ router.get("/employment_refresh", async (req, res, next) => {
       return;
     }
 
-    const response = await plaidClient.craReportGet({
+    const response = await plaidClient.craReport.get({
       user_id: record.plaidUserId,
       report_id: record.employmentRefreshReportId,
       ...REPORT_SETTINGS,
       products: [HOME_LENDING_VOA],
     });
-    res.json(response.data);
+    res.json(response);
   } catch (error) {
     next(error);
   }
@@ -86,14 +87,16 @@ const LEGACY_REPORT_TIMEOUT_MS = 60_000;
 const LEGACY_REPORT_RETRY_AFTER_MS = 5 * 60_000;
 const LEGACY_NOT_READY_CODES = ["PRODUCT_NOT_READY", "CONSUMER_REPORT_NOT_FOUND"];
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const plaidErrorCode = (error) =>
+  error instanceof PlaidError ? error.body?.error_code : undefined;
 
 // Returns the report_id of the user's latest legacy report, or null if none is ready.
 const latestLegacyReportId = async (userId) => {
   try {
-    const response = await plaidClient.craCheckReportBaseReportGet({ user_id: userId });
-    return response.data.report.report_id;
+    const response = await plaidClient.checkReport.getBaseReport({ user_id: userId });
+    return response.report.report_id;
   } catch (error) {
-    if (LEGACY_NOT_READY_CODES.includes(error.response?.data?.error_code)) return null;
+    if (LEGACY_NOT_READY_CODES.includes(plaidErrorCode(error))) return null;
     throw error;
   }
 };
@@ -113,7 +116,7 @@ const prepareLegacyReport = async (record, reportKey) => {
       requestedAt: Date.now(),
       previousReportId: await latestLegacyReportId(record.plaidUserId),
     };
-    await plaidClient.craCheckReportCreate({
+    await plaidClient.checkReport.create({
       user_id: record.plaidUserId,
       // Required here. Without WEBHOOK_URL this app polls instead, so the
       // placeholder uses the reserved .invalid domain and is never delivered.
@@ -132,7 +135,7 @@ const prepareLegacyReport = async (record, reportKey) => {
       }),
     });
     await updateRecord({ pendingLegacyReport: pending });
-    console.log("craCheckReportCreate succeeded — legacy report for PDFs");
+    console.log("checkReport.create succeeded — legacy report for PDFs");
   }
 
   // Until the new legacy report is ready, the PDF endpoints keep returning the
@@ -167,19 +170,6 @@ const prepareLegacyReportOnce = (record) => {
   return legacyReportsInFlight.get(reportKey);
 };
 
-// PDF endpoints return errors as binary data; decode them so error handling
-// can read error_code.
-const decodePdfError = (error) => {
-  if (error.response?.data instanceof ArrayBuffer || Buffer.isBuffer(error.response?.data)) {
-    try {
-      error.response.data = JSON.parse(Buffer.from(error.response.data).toString("utf8"));
-    } catch {
-      // not JSON, leave as-is
-    }
-  }
-  return error;
-};
-
 // Home Lending PDFs can become ready a few seconds after the legacy Base Report.
 const fetchPdfWhenReady = async (fetchPdf, record) => {
   const deadline = Date.now() + LEGACY_REPORT_TIMEOUT_MS;
@@ -187,8 +177,7 @@ const fetchPdfWhenReady = async (fetchPdf, record) => {
     try {
       return await fetchPdf(record);
     } catch (error) {
-      decodePdfError(error);
-      if (error.response?.data?.error_code !== "PRODUCT_NOT_READY" || Date.now() > deadline) throw error;
+      if (plaidErrorCode(error) !== "PRODUCT_NOT_READY" || Date.now() > deadline) throw error;
       await sleep(2000);
     }
   }
@@ -211,18 +200,19 @@ const sendPdf = (fetchPdf, filename, { homeLendingOnly = false } = {}) => async 
     }
 
     const response = await fetchPdfWhenReady(fetchPdf, record);
+    const pdf = Buffer.from(await response.arrayBuffer());
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", `attachment; filename=${filename}`);
-    res.send(Buffer.from(response.data));
+    res.send(pdf);
   } catch (error) {
-    next(decodePdfError(error));
+    next(error);
   }
 };
 
 router.get(
   "/pdf",
   sendPdf(
-    (record) => plaidClient.craCheckReportPdfGet({ user_id: record.plaidUserId }, { responseType: "arraybuffer" }),
+    (record) => plaidClient.checkReport.getPdf({ user_id: record.plaidUserId }),
     "consumer_report.pdf"
   )
 );
@@ -231,10 +221,10 @@ router.get(
   "/home_lending_pdf",
   sendPdf(
     (record) =>
-      plaidClient.craCheckReportVerificationPdfGet(
-        { user_id: record.plaidUserId, reports_requested: ["voa"] },
-        { responseType: "arraybuffer" }
-      ),
+      plaidClient.checkReport.getVerificationPdf({
+        user_id: record.plaidUserId,
+        reports_requested: ["voa"],
+      }),
     "voa_report.pdf",
     { homeLendingOnly: true }
   )
@@ -244,10 +234,10 @@ router.get(
   "/home_lending_employment_pdf",
   sendPdf(
     (record) =>
-      plaidClient.craCheckReportVerificationPdfGet(
-        { user_id: record.plaidUserId, reports_requested: ["employment_refresh"] },
-        { responseType: "arraybuffer" }
-      ),
+      plaidClient.checkReport.getVerificationPdf({
+        user_id: record.plaidUserId,
+        reports_requested: ["employment_refresh"],
+      }),
     "employment_refresh_report.pdf",
     { homeLendingOnly: true }
   )
@@ -267,14 +257,14 @@ router.get("/home_lending_sharing_token", async (req, res, next) => {
         ? "urn:plaid:params:cra-partner:freddie-mac"
         : "urn:plaid:params:cra-partner:fannie-mae";
 
-    const response = await plaidClient.oauthToken({
+    const response = await plaidClient.oAuth.token({
       grant_type: "urn:ietf:params:oauth:grant-type:token-exchange",
       subject_token_type: "urn:plaid:params:credit:multi-user",
       subject_token: record.plaidUserId,
       audience,
       scope: "user:read",
     });
-    res.json({ access_token: response.data.access_token, token_type: response.data.token_type });
+    res.json({ access_token: response.access_token, token_type: response.token_type });
   } catch (error) {
     next(error);
   }
@@ -289,8 +279,8 @@ const createReport = async (record, clientReportId, products) => {
     products,
   };
   if (process.env.WEBHOOK_URL) request.webhook = process.env.WEBHOOK_URL;
-  const response = await plaidClient.craReportCreate(request);
-  return response.data.report_id;
+  const response = await plaidClient.craReport.create(request);
+  return response.report_id;
 };
 
 router.post("/refresh_employment", async (req, res, next) => {
@@ -304,7 +294,7 @@ router.post("/refresh_employment", async (req, res, next) => {
     const reportId = await createReport(record, newClientReportId("employment-refresh"), [
       { ...HOME_LENDING_VOA, options: { report_format: "EMPLOYMENT_REFRESH" } },
     ]);
-    console.log(`craReportCreate succeeded — employment refresh ${reportId}`);
+    console.log(`craReport.create succeeded — employment refresh ${reportId}`);
     await updateRecord({ employmentRefreshReportId: reportId });
     res.json({ status: "success" });
   } catch (error) {
@@ -322,7 +312,8 @@ router.post("/refresh", async (req, res, next) => {
 
     const products = reportProducts(record);
     const reportId = await createReport(record, newClientReportId("loan-application-refresh"), products);
-    console.log(`craReportCreate succeeded — ${reportId}, products: [${products.map((p) => p.product).join(", ")}]`);
+    const productNames = products.map((p) => p.product).join(", ");
+    console.log(`craReport.create succeeded — ${reportId}, products: [${productNames}]`);
     await updateRecord({ reportId });
     res.json({ status: "success" });
   } catch (error) {

@@ -52,8 +52,8 @@ router.post("/create_link_token", async (req, res, next) => {
       linkTokenRequest.webhook = webhookUrl;
     }
 
-    const response = await plaidClient.linkTokenCreate(linkTokenRequest);
-    const linkToken = response.data.link_token;
+    const response = await plaidClient.link.createToken(linkTokenRequest);
+    const linkToken = response.link_token;
     await updateRecord({ linkToken, reportId: null });
     console.log(`Link token created — products: [${linkTokenRequest.products.join(", ")}]`);
     res.json({ linkToken });
