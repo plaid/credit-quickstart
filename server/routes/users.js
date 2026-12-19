@@ -46,9 +46,9 @@ router.post("/create", async (req, res, next) => {
       with_upgraded_user: true,
     };
 
-    const userCreateResponse = await plaidClient.userCreate(userCreateRequest);
+    const userCreateResponse = await plaidClient.user.create(userCreateRequest);
 
-    const plaidUserId = userCreateResponse.data.user_id;
+    const plaidUserId = userCreateResponse.user_id;
 
     await resetStore();
     await updateRecord({
