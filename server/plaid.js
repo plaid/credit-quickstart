@@ -13,7 +13,6 @@ if (!Object.hasOwn(PLAID_ENVIRONMENTS, PLAID_ENV)) {
   throw new Error(`Unknown PLAID_ENV '${PLAID_ENV}'`);
 }
 
-// Logs every Plaid request and response.
 const loggingFetch = async (url, init = {}) => {
   console.log(`Plaid API → ${init.method ?? "GET"} ${url}`);
   if (typeof init.body === "string") {
