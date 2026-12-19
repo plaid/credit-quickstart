@@ -87,7 +87,8 @@ const LEGACY_REPORT_TIMEOUT_MS = 60_000;
 const LEGACY_REPORT_RETRY_AFTER_MS = 5 * 60_000;
 const LEGACY_NOT_READY_CODES = ["PRODUCT_NOT_READY", "CONSUMER_REPORT_NOT_FOUND"];
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const plaidErrorCode = (error) => (error instanceof PlaidError ? error.body?.error_code : undefined);
+const plaidErrorCode = (error) =>
+  error instanceof PlaidError ? error.body?.error_code : undefined;
 
 // Returns the report_id of the user's latest legacy report, or null if none is ready.
 const latestLegacyReportId = async (userId) => {
@@ -220,7 +221,10 @@ router.get(
   "/home_lending_pdf",
   sendPdf(
     (record) =>
-      plaidClient.checkReport.getVerificationPdf({ user_id: record.plaidUserId, reports_requested: ["voa"] }),
+      plaidClient.checkReport.getVerificationPdf({
+        user_id: record.plaidUserId,
+        reports_requested: ["voa"],
+      }),
     "voa_report.pdf",
     { homeLendingOnly: true }
   )
@@ -308,7 +312,8 @@ router.post("/refresh", async (req, res, next) => {
 
     const products = reportProducts(record);
     const reportId = await createReport(record, newClientReportId("loan-application-refresh"), products);
-    console.log(`craReport.create succeeded — ${reportId}, products: [${products.map((p) => p.product).join(", ")}]`);
+    const productNames = products.map((p) => p.product).join(", ");
+    console.log(`craReport.create succeeded — ${reportId}, products: [${productNames}]`);
     await updateRecord({ reportId });
     res.json({ status: "success" });
   } catch (error) {

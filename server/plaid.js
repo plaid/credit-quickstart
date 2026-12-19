@@ -39,7 +39,10 @@ const loggingFetch = async (url, init = {}) => {
       .json()
       .catch(() => null);
     if (d?.error_code) {
-      console.error(`Plaid API ← ${response.status} ${url}: ${d.error_type}/${d.error_code} — ${d.error_message} (request_id: ${d.request_id})`);
+      console.error(
+        `Plaid API ← ${response.status} ${url}: ${d.error_type}/${d.error_code} — ` +
+          `${d.error_message} (request_id: ${d.request_id})`
+      );
     } else {
       console.error(`Plaid API ← ${response.status} ${url}: ${response.statusText}`);
     }
