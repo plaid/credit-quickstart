@@ -53,7 +53,7 @@ app.post("/internal/report-ready", async (req, res) => {
 
 const errorHandler = function (err, req, res, next) {
   const route = `${req.method} ${req.originalUrl}`;
-  if (err instanceof PlaidError && err.body != null) {
+  if (err instanceof PlaidError && typeof err.body === "object" && err.body !== null) {
     const { error_type, error_code, error_message, request_id } = err.body;
     console.error(`Plaid error [${route}]: ${error_type}/${error_code} — ${error_message} (request_id: ${request_id})`);
     res.status(500).send(err.body);
