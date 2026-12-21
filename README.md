@@ -19,7 +19,7 @@ Plaid Check Consumer Report is Plaid's recommended solution for most credit use 
 
 ## Prerequisites
 
-Base Report, Income Insights, Income Complete, Home Lending Insights, and Home Lending VOA are available in Sandbox by default. Network Insights, Cash Flow Insights, and LendScore require separate Sandbox enablement. To request it, existing Plaid customers can [submit a product access request](https://dashboard.plaid.com/support/new/admin/account-administration/request-product-access) or contact their account manager, and new customers can [contact Sales](https://plaid.com/contact/). Contact your account manager if those tabs show "not available."
+Base Report, Income Insights, Income Complete, Home Lending Insights, and Home Lending VOA are available in Sandbox by default. Network Insights, Cash Flow Insights, and LendScore require separate Sandbox enablement. To request it, existing Plaid customers can [submit a product access request](https://dashboard.plaid.com/support/new/admin/account-administration/request-product-access) or contact their account manager, and new customers can [contact Sales](https://plaid.com/check/income-and-underwriting/#contact-form). If Link token creation fails with `INVALID_PRODUCT`, uncheck those products or contact your account manager to request access.
 
 ## Running the app
 
