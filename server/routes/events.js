@@ -11,6 +11,13 @@ export function notifyReportReady() {
   }
 }
 
+export function notifyReportFailed(errorCode) {
+  for (const res of clients) {
+    res.write("event: report-failed\n");
+    res.write(`data: ${JSON.stringify({ errorCode })}\n\n`);
+  }
+}
+
 router.get("/stream", (req, res) => {
   res.setHeader("Content-Type", "text/event-stream");
   res.setHeader("Cache-Control", "no-cache");

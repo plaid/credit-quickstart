@@ -28,6 +28,10 @@ export const describeProductErrors = (response: CraReportResponse): string[] =>
     productErrors(p).map((e) => `${p.product}: ${e.error_code}${e.error_message ? ` — ${e.error_message}` : ""}`)
   );
 
+// Waiting only helps while the report is still generating. Any other error,
+// such as an expired or failed report, stays the same however long the app polls.
+export const isTerminalReportError = (message: string): boolean => !message.includes("REPORT_NOT_READY");
+
 export const describeWarnings = (response: CraReportResponse): string[] =>
   (response.warnings ?? []).map((w) => `Warning: ${w.warning_code}`);
 

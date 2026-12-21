@@ -47,7 +47,11 @@ const eventsModule = await import("./routes/events.js");
 app.use("/server/events", eventsModule.default);
 app.post("/internal/report-ready", async (req, res) => {
   await loadStore();
-  eventsModule.notifyReportReady();
+  if (req.body?.error_code) {
+    eventsModule.notifyReportFailed(req.body.error_code);
+  } else {
+    eventsModule.notifyReportReady();
+  }
   res.json({ status: "ok" });
 });
 
