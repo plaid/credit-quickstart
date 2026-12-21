@@ -28,6 +28,12 @@ export const describeProductErrors = (response: CraReportResponse): string[] =>
     productErrors(p).map((e) => `${p.product}: ${e.error_code}${e.error_message ? ` — ${e.error_message}` : ""}`)
   );
 
+// /cra/report/get errors that waiting won't fix, unlike REPORT_NOT_READY.
+const TERMINAL_REPORT_ERRORS = ["PRODUCT_GENERATION_FAILED", "REPORT_EXPIRED"];
+
+export const isTerminalReportError = (message: string): boolean =>
+  TERMINAL_REPORT_ERRORS.some((code) => message.includes(code));
+
 export const describeWarnings = (response: CraReportResponse): string[] =>
   (response.warnings ?? []).map((w) => `Warning: ${w.warning_code}`);
 

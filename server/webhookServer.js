@@ -24,10 +24,18 @@ app.post("/server/receive_webhook", async (req, res, next) => {
     if (webhookType === "CRA_REPORT" && webhookCode === "CRA_REPORT_READY") {
       // Sent once per report, whether all, some, or none of its products
       // succeeded. Failed products return their errors from /cra/report/get.
-      const { report_id: reportId, user_id: userId, successful_products = [], failed_products = [] } = req.body;
+      // error_code is set only when every product failed.
+      const {
+        report_id: reportId,
+        user_id: userId,
+        successful_products = [],
+        failed_products = [],
+        error_code: errorCode,
+      } = req.body;
       console.log(
         `CRA report ${reportId} is ready. Succeeded: [${successful_products.map((p) => p.product).join(", ")}]` +
-          ` Failed: [${failed_products.map((p) => p.product).join(", ")}]`
+          ` Failed: [${failed_products.map((p) => p.product).join(", ")}]` +
+          (errorCode ? ` Error: ${errorCode}` : "")
       );
       // The main server writes the store, so reload it before reading.
       await loadStore();
@@ -43,7 +51,11 @@ app.post("/server/receive_webhook", async (req, res, next) => {
         await updateRecord({ reportId });
       }
       const mainServerPort = process.env.APP_PORT || 3001;
-      await fetch(`http://localhost:${mainServerPort}/internal/report-ready`, { method: "POST" });
+      await fetch(`http://localhost:${mainServerPort}/internal/report-ready`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ error_code: errorCode ?? null }),
+      });
     } else if (webhookType === "CHECK_REPORT" && webhookCode === "USER_CHECK_REPORT_READY") {
       // From the legacy report generated for PDF downloads. The main server
       // polls for it, so there's nothing to do here.

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useAppContext } from "../../context/AppContext";
 import { callMyServer } from "../../lib/utils";
 import { FlowState } from "../../lib/constants";
-import { applyReport, describeProductErrors, employmentRefreshFrom } from "../../lib/report";
+import { applyReport, describeProductErrors, employmentRefreshFrom, isTerminalReportError } from "../../lib/report";
 import { CraReportResponse } from "../../lib/types";
 
 const POLL_INTERVAL_MS = 5000;
@@ -10,9 +10,14 @@ const POLL_INTERVAL_MS = 5000;
 interface ReportPendingProps {
   isRefresh?: boolean;
   isEmploymentRefresh?: boolean;
+  initialError?: string | null;
 }
 
-const ReportPending: React.FC<ReportPendingProps> = ({ isRefresh = false, isEmploymentRefresh = false }) => {
+const ReportPending: React.FC<ReportPendingProps> = ({
+  isRefresh = false,
+  isEmploymentRefresh = false,
+  initialError = null,
+}) => {
   const {
     setFlowState,
     setBaseReport,
@@ -40,12 +45,30 @@ const ReportPending: React.FC<ReportPendingProps> = ({ isRefresh = false, isEmpl
   }, [homeLendingData]);
   const [isResetting, setIsResetting] = useState(false);
   const [pollingFallback, setPollingFallback] = useState(false);
+  const [failure, setFailure] = useState<string | null>(initialError);
+
+  const stopWaiting = () => {
+    eventSourceRef.current?.close();
+    if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
+  };
+
+  // Returns true so callers stop retrying.
+  const fail = (message: string) => {
+    stopWaiting();
+    setFailure(message);
+    setDebugInfo(message);
+    return true;
+  };
 
   const handleStartOver = async () => {
     setIsResetting(true);
-    eventSourceRef.current?.close();
-    if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
+    stopWaiting();
     await resetApp();
+  };
+
+  const handleRefreshData = async () => {
+    const result = await callMyServer("/server/reports/refresh", true, {}, setDebugInfo);
+    if (result) setFlowState(FlowState.REPORT_REFRESH_PENDING);
   };
 
   const fetchReports = async () => {
@@ -62,6 +85,7 @@ const ReportPending: React.FC<ReportPendingProps> = ({ isRefresh = false, isEmpl
         logCoreError
       );
       if (!response) {
+        if (isTerminalReportError(coreError)) return fail(coreError);
         setDebugInfo(`Employment verification not ready yet — will retry.\n\n${coreError}`);
         return false;
       }
@@ -79,6 +103,7 @@ const ReportPending: React.FC<ReportPendingProps> = ({ isRefresh = false, isEmpl
 
     const response = await callMyServer<CraReportResponse>("/server/reports/report", false, null, logCoreError);
     if (!response) {
+      if (isTerminalReportError(coreError)) return fail(coreError);
       setDebugInfo(`Report not ready yet — will retry.\n\n${coreError}`);
       return false;
     }
@@ -106,6 +131,7 @@ const ReportPending: React.FC<ReportPendingProps> = ({ isRefresh = false, isEmpl
   };
 
   useEffect(() => {
+    if (initialError) return;
     const es = new EventSource("/server/events/stream");
     eventSourceRef.current = es;
 
@@ -130,18 +156,25 @@ const ReportPending: React.FC<ReportPendingProps> = ({ isRefresh = false, isEmpl
 
     const handleReportReady = async () => {
       setDebugInfo("Report is ready! Fetching data...");
-      const ready = await fetchReports();
-      if (!ready) {
+      const done = await fetchReports();
+      if (!done) {
         startPolling("Report signaled ready but data isn't available yet — polling every 5s.");
       }
     };
 
+    const handleReportFailed = (event: MessageEvent) => {
+      const { errorCode } = JSON.parse(event.data);
+      fail(`❌ CRA_REPORT_READY webhook error_code: ${errorCode}. Every product on the report failed.`);
+    };
+
     es.addEventListener("connected", handleConnected);
     es.addEventListener("report-ready", handleReportReady);
+    es.addEventListener("report-failed", handleReportFailed);
 
     es.onerror = () => {
       es.removeEventListener("connected", handleConnected);
       es.removeEventListener("report-ready", handleReportReady);
+      es.removeEventListener("report-failed", handleReportFailed);
       if (!pollIntervalRef.current) {
         startPolling("⚠️ SSE connection failed — polling for report every 5s.");
       }
@@ -150,6 +183,7 @@ const ReportPending: React.FC<ReportPendingProps> = ({ isRefresh = false, isEmpl
     return () => {
       es.removeEventListener("connected", handleConnected);
       es.removeEventListener("report-ready", handleReportReady);
+      es.removeEventListener("report-failed", handleReportFailed);
       es.close();
       if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
     };
@@ -159,6 +193,43 @@ const ReportPending: React.FC<ReportPendingProps> = ({ isRefresh = false, isEmpl
     setDebugInfo("Checking report status...");
     await fetchReports();
   };
+
+  if (failure) {
+    const expired = failure.includes("REPORT_EXPIRED");
+    // A report expires 24 hours after it's created, so in practice this is a
+    // report restored on a later visit, which always lands on this screen.
+    const canRefresh = expired && !isRefresh && !isEmploymentRefresh;
+    return (
+      <div className="bg-white p-8 rounded-lg shadow-md w-full max-w-md text-center">
+        <div className="text-4xl mb-4">⚠️</div>
+        <h2 className="text-xl font-semibold text-gray-800 mb-2">
+          {expired ? "Report expired" : "Report generation failed"}
+        </h2>
+        <p className="text-sm text-gray-500 mb-6">
+          {expired
+            ? "Reports can only be retrieved for 24 hours after they're created. Generate a new one to continue."
+            : "Plaid Check couldn't generate this report. See the debug panel for details."}
+        </p>
+        <div className="flex gap-3 justify-center">
+          {canRefresh && (
+            <button
+              onClick={handleRefreshData}
+              className="bg-mint-600 text-white py-2 px-5 rounded hover:bg-mint-500 font-medium"
+            >
+              Refresh data
+            </button>
+          )}
+          <button
+            onClick={handleStartOver}
+            disabled={isResetting}
+            className="text-sm text-gray-400 hover:text-gray-600 underline disabled:opacity-50"
+          >
+            Start Over
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="bg-white p-8 rounded-lg shadow-md w-full max-w-md text-center">

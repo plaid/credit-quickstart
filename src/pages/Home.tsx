@@ -9,7 +9,7 @@ import LinkConnect from "../components/steps/LinkConnect";
 import ReportPending from "../components/steps/ReportPending";
 import ReportDashboard from "../components/steps/ReportDashboard";
 import { ApplicantFormData, CraReportResponse } from "../lib/types";
-import { applyReport, employmentRefreshFrom } from "../lib/report";
+import { applyReport, employmentRefreshFrom, isTerminalReportError } from "../lib/report";
 import { useState, useEffect } from "react";
 
 const Home: React.FC = () => {
@@ -35,6 +35,7 @@ const Home: React.FC = () => {
   const [isCreatingUser, setIsCreatingUser] = useState(false);
   const [linkExited, setLinkExited] = useState(false);
   const [isInitializing, setIsInitializing] = useState(true);
+  const [restoreError, setRestoreError] = useState<string | null>(null);
 
   useEffect(() => {
     const restoreState = async () => {
@@ -51,9 +52,12 @@ const Home: React.FC = () => {
         if (status.gseSharing) setIsGseSharing(true);
         if (status.enabledProducts) setEnabledProducts(status.enabledProducts);
         const loadEmploymentRefresh = status.homeLending && status.hasEmploymentRefresh;
+        let reportError = "";
         let employmentRefreshError = "";
         const [response, employmentRefresh] = await Promise.all([
-          callMyServer<CraReportResponse>("/server/reports/report"),
+          callMyServer<CraReportResponse>("/server/reports/report", false, null, (msg) => {
+            reportError = msg;
+          }),
           loadEmploymentRefresh
             ? callMyServer<CraReportResponse>("/server/reports/employment_refresh", false, null, (msg) => {
                 employmentRefreshError = msg;
@@ -77,6 +81,10 @@ const Home: React.FC = () => {
               : FlowState.REPORT_READY
           );
         } else {
+          if (isTerminalReportError(reportError)) {
+            setDebugInfo(reportError);
+            setRestoreError(reportError);
+          }
           setFlowState(FlowState.REPORT_PENDING);
         }
       }
@@ -139,6 +147,7 @@ const Home: React.FC = () => {
     setDebugInfo(
       "Bank accounts connected! Waiting for Plaid to generate your report...\n\nPlaid will send a CRA_REPORT_READY webhook when the report is ready."
     );
+    setRestoreError(null);
     setFlowState(FlowState.REPORT_PENDING);
   };
 
@@ -229,14 +238,16 @@ const Home: React.FC = () => {
           />
         );
 
+      // Keys remount ReportPending when it moves to a new report, such as
+      // refreshing an expired one.
       case FlowState.REPORT_PENDING:
-        return <ReportPending />;
+        return <ReportPending key="initial" initialError={restoreError} />;
 
       case FlowState.REPORT_REFRESH_PENDING:
-        return <ReportPending isRefresh />;
+        return <ReportPending key="refresh" isRefresh />;
 
       case FlowState.EMPLOYMENT_REFRESH_PENDING:
-        return <ReportPending isEmploymentRefresh />;
+        return <ReportPending key="employment-refresh" isEmploymentRefresh />;
 
       case FlowState.REPORT_READY:
         return <ReportDashboard />;
