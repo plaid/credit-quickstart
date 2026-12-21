@@ -305,7 +305,7 @@ const HomeLendingView: React.FC<HomeLendingViewProps> = ({ data }) => {
                 GSE reference ID <span className="font-mono text-gray-600 select-all">{voa.gse_reference_id}</span>
               </p>
               <p className="text-xs text-gray-400 max-w-xs text-right">
-                Share this ID with your GSE partner (Fannie Mae or Freddie Mac) to give them access to this VOA report. Refresh data creates a new VOA report with a new ID. Employment Refresh reports have their own IDs.
+                Share this ID with your GSE partner (Fannie Mae or Freddie Mac) to give them access to this VOA report. Clicking "Refresh data" creates a new VOA report with a new ID. Employment Refresh reports have their own IDs.
               </p>
             </>
           )}
