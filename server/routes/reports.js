@@ -243,33 +243,6 @@ router.get(
   )
 );
 
-router.get("/home_lending_sharing_token", async (req, res, next) => {
-  try {
-    const record = getRecord();
-    if (!record.plaidUserId || !record.homeLending) {
-      res.status(400).json({ error: "No home lending user found." });
-      return;
-    }
-
-    const { partner } = req.query;
-    const audience =
-      partner === "freddie-mac"
-        ? "urn:plaid:params:cra-partner:freddie-mac"
-        : "urn:plaid:params:cra-partner:fannie-mae";
-
-    const response = await plaidClient.oAuth.token({
-      grant_type: "urn:ietf:params:oauth:grant-type:token-exchange",
-      subject_token_type: "urn:plaid:params:credit:multi-user",
-      subject_token: record.plaidUserId,
-      audience,
-      scope: "user:read",
-    });
-    res.json({ access_token: response.access_token, token_type: response.token_type });
-  } catch (error) {
-    next(error);
-  }
-});
-
 const createReport = async (record, clientReportId, products) => {
   const request = {
     user_id: record.plaidUserId,

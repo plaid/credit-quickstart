@@ -237,93 +237,7 @@ const EmploymentRefreshSection: React.FC<{
   );
 };
 
-type GsePartner = "fannie-mae" | "freddie-mac" | "both";
-
-const SharingTokenSection: React.FC = () => {
-  const [partner, setPartner] = useState<GsePartner>("fannie-mae");
-  const [tokens, setTokens] = useState<{ fannieMae?: string; freddieMac?: string } | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const fetchToken = async (p: "fannie-mae" | "freddie-mac") => {
-    const result = await callMyServer<{ access_token: string }>(
-      `/server/reports/home_lending_sharing_token?partner=${p}`,
-      false,
-      null,
-      (msg) => setError(msg)
-    );
-    return result?.access_token ?? null;
-  };
-
-  const handleGenerate = async () => {
-    setLoading(true);
-    setTokens(null);
-    setError(null);
-    if (partner === "both") {
-      const [fannieMae, freddieMac] = await Promise.all([
-        fetchToken("fannie-mae"),
-        fetchToken("freddie-mac"),
-      ]);
-      if (fannieMae || freddieMac) setTokens({ fannieMae: fannieMae ?? undefined, freddieMac: freddieMac ?? undefined });
-    } else {
-      const token = await fetchToken(partner);
-      if (token) setTokens(partner === "fannie-mae" ? { fannieMae: token } : { freddieMac: token });
-    }
-    setLoading(false);
-  };
-
-  return (
-    <div className="border border-gray-200 rounded-lg p-4 space-y-3">
-      <div>
-        <h3 className="text-sm font-semibold text-gray-700">GSE Sharing Token</h3>
-        <p className="text-xs text-gray-500 mt-0.5">
-          Generate an OAuth token to share this VOA report with a GSE partner (Fannie Mae, Freddie Mac, or both).
-        </p>
-      </div>
-      <div className="flex items-center gap-3">
-        <select
-          value={partner}
-          onChange={(e) => { setPartner(e.target.value as GsePartner); setTokens(null); setError(null); }}
-          className="text-sm border border-gray-300 rounded px-2 py-1.5 focus:outline-none focus:border-mint-450"
-        >
-          <option value="fannie-mae">Fannie Mae</option>
-          <option value="freddie-mac">Freddie Mac</option>
-          <option value="both">Fannie Mae + Freddie Mac</option>
-        </select>
-        <button
-          onClick={handleGenerate}
-          disabled={loading}
-          className="text-sm bg-mint-600 text-white px-3 py-1.5 rounded hover:bg-mint-500 disabled:opacity-50"
-        >
-          {loading ? "Generating..." : "Generate token"}
-        </button>
-      </div>
-      {error && <p className="text-xs text-red-600">{error}</p>}
-      {tokens?.fannieMae && (
-        <div>
-          <p className="text-xs text-gray-500 mb-1">Share this token with Fannie Mae:</p>
-          <div className="bg-gray-900 text-green-400 font-mono text-xs p-3 rounded break-all select-all">
-            {tokens.fannieMae}
-          </div>
-        </div>
-      )}
-      {tokens?.freddieMac && (
-        <div>
-          <p className="text-xs text-gray-500 mb-1">Share this token with Freddie Mac:</p>
-          <div className="bg-gray-900 text-green-400 font-mono text-xs p-3 rounded break-all select-all">
-            {tokens.freddieMac}
-          </div>
-        </div>
-      )}
-      {(tokens?.fannieMae || tokens?.freddieMac) && (
-        <p className="text-xs text-gray-400">Tokens are time-limited. Generate new ones for each sharing session.</p>
-      )}
-    </div>
-  );
-};
-
 const HomeLendingView: React.FC<HomeLendingViewProps> = ({ data }) => {
-  const { isGseSharing } = useAppContext();
   const { download: handleDownloadPdf, downloading, error: pdfError } = usePdfDownload(
     "/server/reports/home_lending_pdf",
     "voa_report.pdf"
@@ -376,9 +290,14 @@ const HomeLendingView: React.FC<HomeLendingViewProps> = ({ data }) => {
           </button>
           {pdfError && <p className="text-xs text-red-600">{pdfError}</p>}
           {voa.gse_reference_id && (
-            <p className="text-xs text-gray-400">
-              GSE reference ID <span className="font-mono text-gray-600 select-all">{voa.gse_reference_id}</span>
-            </p>
+            <>
+              <p className="text-xs text-gray-400">
+                GSE reference ID <span className="font-mono text-gray-600 select-all">{voa.gse_reference_id}</span>
+              </p>
+              <p className="text-xs text-gray-400 max-w-xs text-right">
+                Share this ID with your GSE partner (Fannie Mae or Freddie Mac) to give them access to this report. After you refresh the data, share the new ID.
+              </p>
+            </>
           )}
         </div>
       </div>
@@ -431,9 +350,6 @@ const HomeLendingView: React.FC<HomeLendingViewProps> = ({ data }) => {
 
       {/* Employment Refresh */}
       <EmploymentRefreshSection data={data.employmentRefresh} />
-
-      {/* GSE sharing token — only shown when GSE sharing was enabled on the application */}
-      {isGseSharing && <SharingTokenSection />}
     </div>
   );
 };
