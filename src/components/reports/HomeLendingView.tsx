@@ -172,6 +172,16 @@ const EmploymentRefreshSection: React.FC<{
             </button>
           </div>
           {pdfError && <p className="text-xs text-red-600">{pdfError}</p>}
+          {data?.gse_reference_id && (
+            <>
+              <p className="text-xs text-gray-400">
+                GSE reference ID <span className="font-mono text-gray-600 select-all">{data.gse_reference_id}</span>
+              </p>
+              <p className="text-xs text-gray-400 max-w-xs text-right">
+                Share this ID with your GSE partner (Fannie Mae or Freddie Mac) to give them access to this report. After you re-run it, share the new ID.
+              </p>
+            </>
+          )}
         </div>
       </div>
 
