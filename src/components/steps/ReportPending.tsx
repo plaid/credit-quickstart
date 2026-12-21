@@ -203,12 +203,12 @@ const ReportPending: React.FC<ReportPendingProps> = ({
       <div className="bg-white p-8 rounded-lg shadow-md w-full max-w-md text-center">
         <div className="text-4xl mb-4">⚠️</div>
         <h2 className="text-xl font-semibold text-gray-800 mb-2">
-          {expired ? "Report expired" : "Report generation failed"}
+          {expired ? "Report expired" : "Couldn't load report"}
         </h2>
         <p className="text-sm text-gray-500 mb-6">
           {expired
             ? "Reports can only be retrieved for 24 hours after they're created. Generate a new one to continue."
-            : "Plaid Check couldn't generate this report. See the debug panel for details."}
+            : "Waiting won't fix this error. See the debug panel for details."}
         </p>
         <div className="flex gap-3 justify-center">
           {canRefresh && (
