@@ -178,7 +178,7 @@ const EmploymentRefreshSection: React.FC<{
                 GSE reference ID <span className="font-mono text-gray-600 select-all">{data.gse_reference_id}</span>
               </p>
               <p className="text-xs text-gray-400 max-w-xs text-right">
-                Share this ID with your GSE partner (Fannie Mae or Freddie Mac) to give them access to this report. After you re-run it, share the new ID.
+                Share this ID with your GSE partner (Fannie Mae or Freddie Mac) to give them access to this Employment Refresh report. Each re-run creates a new Employment Refresh report with a new ID.
               </p>
             </>
           )}
@@ -305,7 +305,7 @@ const HomeLendingView: React.FC<HomeLendingViewProps> = ({ data }) => {
                 GSE reference ID <span className="font-mono text-gray-600 select-all">{voa.gse_reference_id}</span>
               </p>
               <p className="text-xs text-gray-400 max-w-xs text-right">
-                Share this ID with your GSE partner (Fannie Mae or Freddie Mac) to give them access to this report. After you refresh the data, share the new ID.
+                Share this ID with your GSE partner (Fannie Mae or Freddie Mac) to give them access to this VOA report. Refresh data creates a new VOA report with a new ID. Employment Refresh reports have their own IDs.
               </p>
             </>
           )}
