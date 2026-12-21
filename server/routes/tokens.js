@@ -36,9 +36,10 @@ router.post("/create_link_token", async (req, res, next) => {
       country_codes: ["US"],
       language: "en",
       consumer_report_permissible_purpose: REPORT_SETTINGS.consumer_report_permissible_purpose,
-      // There's no GSE option here: every cra_home_lending_voa report generated
+      // No GSE option is needed here: every cra_home_lending_voa report generated
       // with the DECISIONING decision stage includes a gse_reference_id to share
-      // with a GSE.
+      // with a GSE. gse_options applies only to the legacy report this app
+      // creates for PDFs (see reports.js).
       cra_report_parameter: {
         scope: REPORT_SETTINGS.scope,
         decision_stage: REPORT_SETTINGS.decision_stage,
