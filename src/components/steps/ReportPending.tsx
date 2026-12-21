@@ -74,6 +74,14 @@ const ReportPending: React.FC<ReportPendingProps> = ({
     if (result) setFlowState(FlowState.REPORT_REFRESH_PENDING);
   };
 
+  // The loan report is still valid, so return to it with the failure as a
+  // warning, as restoring the app on a later visit does.
+  const handleBackToDashboard = () => {
+    setDebugInfo(`Employment verification failed.\n\nWarnings:\n${failure}`);
+    setPendingReportTab("home_lending");
+    setFlowState(FlowState.REPORT_READY);
+  };
+
   const fetchReports = async () => {
     let coreError = "";
     const logCoreError = (msg: string) => { coreError = msg; };
@@ -214,6 +222,14 @@ const ReportPending: React.FC<ReportPendingProps> = ({
             : "Waiting won't fix this error. See the debug panel for details."}
         </p>
         <div className="flex gap-3 justify-center">
+          {isEmploymentRefresh && (
+            <button
+              onClick={handleBackToDashboard}
+              className="bg-mint-600 text-white py-2 px-5 rounded hover:bg-mint-500 font-medium"
+            >
+              Back to dashboard
+            </button>
+          )}
           {canRefresh && (
             <button
               onClick={handleRefreshData}
