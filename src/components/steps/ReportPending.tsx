@@ -44,6 +44,7 @@ const ReportPending: React.FC<ReportPendingProps> = ({
     homeLendingDataRef.current = homeLendingData;
   }, [homeLendingData]);
   const [isResetting, setIsResetting] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [pollingFallback, setPollingFallback] = useState(false);
   const [failure, setFailure] = useState<string | null>(initialError);
 
@@ -67,7 +68,9 @@ const ReportPending: React.FC<ReportPendingProps> = ({
   };
 
   const handleRefreshData = async () => {
+    setIsRefreshing(true);
     const result = await callMyServer("/server/reports/refresh", true, {}, setDebugInfo);
+    setIsRefreshing(false);
     if (result) setFlowState(FlowState.REPORT_REFRESH_PENDING);
   };
 
@@ -214,7 +217,8 @@ const ReportPending: React.FC<ReportPendingProps> = ({
           {canRefresh && (
             <button
               onClick={handleRefreshData}
-              className="bg-mint-600 text-white py-2 px-5 rounded hover:bg-mint-500 font-medium"
+              disabled={isRefreshing}
+              className="bg-mint-600 text-white py-2 px-5 rounded hover:bg-mint-500 font-medium disabled:opacity-50"
             >
               Refresh data
             </button>
